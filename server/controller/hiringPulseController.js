@@ -375,7 +375,15 @@ export const getHiringPulseStats = async (req, res) => {
         topRoles: topRolesAgg.map((r) => ({ role: r.label, jobs: r.jobs })),
         locations: locationsAgg.map((r) => ({ city: r.label, jobs: r.jobs, companies: countCompanies(r.companyIds) })),
         topCompanies,
-        applicationsByRole: applicationsByRoleAgg.map((r) => ({ name: r.label, value: r.value })),
+        // Top 6 roles plus "Other roles" for the rest, so the rows add up to
+        // Applications Received (this month)
+        applicationsByRole: (() => {
+          const rows = applicationsByRoleAgg.map((r) => ({ name: r.label, value: r.value }));
+          const rest = applicationsThisMonth - rows.reduce((sum, r) => sum + r.value, 0);
+          if (rest > 0) rows.push({ name: "Other roles", value: rest });
+          return rows;
+        })(),
+        applicationsThisMonth,
         industrySplit,
         monthlyTrend,
         candidateIntel: {

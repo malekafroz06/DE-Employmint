@@ -406,7 +406,7 @@ const HiringPulse = () => {
       {/* ================= APPLICATIONS / INDUSTRY SPLIT ================= */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <Card className="p-6 lg:col-span-2">
-          <SectionTitle>Application Intelligence <span className="normal-case text-gray-400 group-hover:text-white/50 font-medium transition-colors duration-300">— by role, this month</span></SectionTitle>
+          <SectionTitle>Application Intelligence <span className="normal-case text-gray-400 group-hover:text-white/50 font-medium transition-colors duration-300">— by role, this month{stats.applicationsThisMonth ? ` · ${fmtNum(stats.applicationsThisMonth)} total` : ""}</span></SectionTitle>
           {applicationsByRole.length === 0 ? (
             <EmptyState>No applications received this month yet.</EmptyState>
           ) : (
@@ -430,7 +430,6 @@ const HiringPulse = () => {
                   </div>
                 ))}
               </div>
-              {applicationsByRole.length >= 6 && <p className="mt-3 text-xs text-gray-400 group-hover:text-white/50 font-semibold transition-colors duration-300">and more...</p>}
             </>
           )}
         </Card>
