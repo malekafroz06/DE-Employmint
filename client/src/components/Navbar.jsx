@@ -134,6 +134,8 @@ const Navbar = () => {
     { path: "/JobCategories", label: "Job Categories" },
     { path: "/JobListing", label: "Latest Jobs" },
     { path: "/hiring-pulse", label: "Hiring Pulse" },
+    // Recruiter plans — only for signed-in recruiters, not visitors or candidates
+    ...(companyToken ? [{ path: "/plans", label: "View Plans" }] : []),
     { path: "/contact", label: "Contact Us" },
   ];
 

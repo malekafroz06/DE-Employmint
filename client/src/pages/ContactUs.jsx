@@ -18,6 +18,8 @@ const ContactUs = () => {
   });
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Address the confirmation email went to ("" if it couldn't be sent)
+  const [confirmationSentTo, setConfirmationSentTo] = useState("");
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -29,6 +31,7 @@ const ContactUs = () => {
     try {
       const { data } = await axios.post(`${backendUrl}/api/contact`, formData);
       if (data.success) {
+        setConfirmationSentTo(data.emailSent ? formData.workEmail : "");
         setSubmitted(true);
       } else {
         toast.error(data.message || "Submission failed. Please try again.");
@@ -82,6 +85,11 @@ const ContactUs = () => {
               <p className="text-gray-500">
                 Our team will get back to you shortly.
               </p>
+              {confirmationSentTo && (
+                <p className="text-gray-500 text-sm mt-2">
+                  We've sent a confirmation email to <span className="font-medium text-gray-700 break-all">{confirmationSentTo}</span>.
+                </p>
+              )}
               <button
                 onClick={() => {
                   setSubmitted(false);

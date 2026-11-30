@@ -359,7 +359,8 @@ export const replyToInquiry = async (req, res) => {
     const sendSmtpEmail = new SibApiV3Sdk.SendSmtpEmail();
     sendSmtpEmail.subject = 'Re: Your Inquiry to DE employmint';
     sendSmtpEmail.to = [{ email: inquiry.workEmail, name: inquiry.fullName }];
-    sendSmtpEmail.sender = { name: 'DE employmint', email: process.env.SENDER_EMAIL || 'noreply@deemploymint.com' };
+    // Must be a sender verified in Brevo
+    sendSmtpEmail.sender = { name: 'DE employmint', email: process.env.SENDER_EMAIL || process.env.EMAIL_FROM };
     sendSmtpEmail.htmlContent = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
         <div style="background: linear-gradient(135deg, #FF0000, #CC0000); padding: 24px; border-radius: 8px 8px 0 0; text-align: center;">

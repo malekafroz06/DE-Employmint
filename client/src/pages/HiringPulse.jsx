@@ -22,8 +22,6 @@ import {
 } from "react-icons/fi";
 import {
   ResponsiveContainer,
-  BarChart,
-  Bar,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -90,26 +88,6 @@ const GroupHeading = ({ children }) => (
 const EmptyState = ({ children }) => (
   <p className="text-xs text-gray-400 group-hover:text-white/50 italic transition-colors duration-300">{children}</p>
 );
-
-// Horizontal X-axis label that wraps long names onto up to 3 lines under the bar
-const WrappedTick = ({ x, y, payload, maxChars = 14, maxLines = 3 }) => {
-  const lines = [];
-  String(payload.value || "").split(/\s+/).forEach((word) => {
-    const last = lines[lines.length - 1];
-    if (last !== undefined && (last + " " + word).length <= maxChars) lines[lines.length - 1] = `${last} ${word}`;
-    else lines.push(word);
-  });
-  const shown = lines.slice(0, maxLines);
-  if (lines.length > maxLines) shown[maxLines - 1] = `${shown[maxLines - 1].slice(0, maxChars - 1)}…`;
-  return (
-    <text x={x} y={y + 12} textAnchor="middle" fontSize={11} fontWeight={600} fill="#374151">
-      <title>{payload.value}</title>
-      {shown.map((line, i) => (
-        <tspan key={i} x={x} dy={i === 0 ? 0 : 13}>{line}</tspan>
-      ))}
-    </text>
-  );
-};
 
 const StatContent = ({ s }) => {
   const delta = deltaLabel(s.deltaPct);
@@ -247,12 +225,13 @@ const HiringPulse = () => {
   } = stats;
 
   const maxCompanyJobs = topCompanies.length ? Math.max(...topCompanies.map((c) => c.jobs)) : 0;
+  const maxRoleApplications = applicationsByRole.length ? Math.max(...applicationsByRole.map((r) => r.value)) : 0;
 
   const industrySplitColored = industrySplit.map((seg, i) => ({ ...seg, color: INDUSTRY_COLORS[i % INDUSTRY_COLORS.length] }));
 
   const recruiterInsightStats = [
     { icon: <FiHome />, value: fmtNum(kpis.totalCompanies?.value ?? 0), label: "Total Companies", sub: "Registered on platform" },
-    { icon: <FiUserPlus />, value: fmtNum(kpis.newCandidates.value), label: "New Candidates", deltaPct: kpis.newCandidates.deltaPct },
+    { icon: <FiUserPlus />, value: fmtNum(kpis.newCandidates.value), label: "Total Candidates", deltaPct: kpis.newCandidates.deltaPct },
     { icon: <FiHome />, value: fmtNum(kpis.newCompanies.value), label: "New Companies", deltaPct: kpis.newCompanies.deltaPct },
     { icon: <FiBarChart2 />, value: fmtNum(kpis.applicationsReceived.value), label: "Applications Received", deltaPct: kpis.applicationsReceived.deltaPct },
     {
@@ -270,7 +249,10 @@ const HiringPulse = () => {
       icon: <FiTrendingUp />,
       value: fastestGrowingRole?.label || "—",
       label: "Fastest Growing Role",
-      sub: growthSub(fastestGrowingRole),
+      // Top role by active postings (same as #1 in Top Roles in Demand)
+      sub: fastestGrowingRole
+        ? `${fastestGrowingRole.jobs} active job${fastestGrowingRole.jobs === 1 ? "" : "s"}`
+        : "Not enough data yet",
     },
     {
       icon: <FiTarget />,
@@ -428,23 +410,28 @@ const HiringPulse = () => {
           {applicationsByRole.length === 0 ? (
             <EmptyState>No applications received this month yet.</EmptyState>
           ) : (
-            <ResponsiveContainer width="100%" height={340}>
-              <BarChart data={applicationsByRole} margin={{ left: 0, right: 12, bottom: 10 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#F3F4F6" vertical={false} />
-                <XAxis
-                  type="category"
-                  dataKey="name"
-                  interval={0}
-                  height={60}
-                  tick={<WrappedTick />}
-                  axisLine={false}
-                  tickLine={false}
-                />
-                <YAxis type="number" allowDecimals={false} tick={{ fontSize: 10, fill: "#9CA3AF" }} axisLine={false} tickLine={false} />
-                <Tooltip cursor={{ fill: "#FEF2F2" }} formatter={(v) => v.toLocaleString()} />
-                <Bar dataKey="value" fill={RED} radius={[4, 4, 0, 0]} barSize={28} />
-              </BarChart>
-            </ResponsiveContainer>
+            // Same layout as Top Hiring Companies: name, bar scaled to the top role, count
+            <>
+              <div className="space-y-4">
+                {applicationsByRole.map((r) => (
+                  <div key={r.name} className="grid grid-cols-[1fr_36px] items-center gap-3">
+                    <div>
+                      <div className="flex items-baseline justify-between mb-1.5">
+                        <span className="text-xs font-bold text-gray-800 group-hover:text-white truncate transition-colors duration-300">{r.name}</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-gray-100 group-hover:bg-white/10 overflow-hidden transition-colors duration-300">
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: `${maxRoleApplications ? (r.value / maxRoleApplications) * 100 : 0}%`, background: `linear-gradient(90deg, ${RED}, ${RED_STRONG})` }}
+                        />
+                      </div>
+                    </div>
+                    <span className="text-xs font-extrabold text-right" style={{ color: RED }}>{r.value}</span>
+                  </div>
+                ))}
+              </div>
+              {applicationsByRole.length >= 6 && <p className="mt-3 text-xs text-gray-400 group-hover:text-white/50 font-semibold transition-colors duration-300">and more...</p>}
+            </>
           )}
         </Card>
 

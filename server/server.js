@@ -23,9 +23,14 @@ import bulkUpload from './routes/bulkUpload.js';
 import adminRoutes from './routes/adminRoutes.js';
 import contactRoutes from './routes/contactRoutes.js';
 import hiringPulseRoutes from './routes/hiringPulseRoutes.js';
+import dns from 'dns';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-import { sendDailyDigestAt9AM } from './services/jobNotificationService.js'; 
+import { sendDailyDigestAt9AM } from './services/jobNotificationService.js';
+
+// Brevo only accepts API calls from authorized IPs. Home IPv6 addresses change
+// often, so locally set PREFER_IPV4=true to call out over the (authorized) IPv4 address.
+if (process.env.PREFER_IPV4 === 'true') dns.setDefaultResultOrder('ipv4first');
 
 // NEW
 import { initializeCronJobs } from './cronJobs.mjs';

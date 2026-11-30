@@ -6,6 +6,21 @@ import { AppContext } from "../context/AppContext";
 import { toast } from "react-toastify";
 import { motion } from "framer-motion";
 
+// "Mumbai, Pune\nDelhi; pune" → ["Mumbai", "Pune", "Delhi"]: split on commas,
+// semicolons, line breaks, tabs and "|"; drop blanks and repeats (any case)
+const parseLocations = (text) => {
+  const seen = new Set();
+  return String(text || "")
+    .split(/[,;|\r\n\t]+/)
+    .map((l) => l.trim().replace(/\s+/g, " "))
+    .filter((l) => {
+      const key = l.toLowerCase();
+      if (!l || seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+};
+
 // Job Channel Options
 const JobChannels = [
   "Agency Channel", "Bancassurance", "Direct Sales", "Digital/Online Sales",
@@ -28,6 +43,8 @@ const SectorCategories = {
   "Prop Trading": ["Fundamental Analysis", "Technical Analysis", "Quant Analysis", "Algo Trading"],
 };
 const JobSectors = Object.keys(SectorCategories);
+// Preset categories for a sector — none for "Other" (category and product are typed in)
+const categoriesFor = (sector) => SectorCategories[sector] || [];
 const DEFAULT_SECTOR = JobSectors[0];
 const DEFAULT_CATEGORY = SectorCategories[DEFAULT_SECTOR][0];
 
@@ -115,13 +132,14 @@ const CategoryProducts = {
 
 const AddJob = () => {
   const [designation, setDesignation] = useState("");
-  // --- Multi-location state ---
-  const [locations, setLocations] = useState([]);
-  const [locationInput, setLocationInput] = useState("");
+  // --- Multi-location state: one text box, the list is parsed from it ---
+  const [locationText, setLocationText] = useState("");
+  const locations = parseLocations(locationText);
 
   const [level, setLevel] = useState("Fresher");
   const [jobchannel, setJobChannel] = useState("Agency Channel");
   const [jobsector, setJobSector] = useState(DEFAULT_SECTOR);
+  const [otherSector, setOtherSector] = useState("");
   const [jobcategory, setJobCategory] = useState(DEFAULT_CATEGORY);
   const [selectedProducts, setSelectedProducts] = useState(
     [CategoryProducts[DEFAULT_CATEGORY][0]]
@@ -170,18 +188,24 @@ const AddJob = () => {
 
         setDesignation(job.designation || job.title || "");
         setSalary(job.salary ? String(job.salary) : "");
-        setLocations((job.location || "").split(",").map((l) => l.trim()).filter(Boolean));
+        setLocationText(parseLocations(job.location).join(", "));
         setLevel(job.level || "Fresher");
         setNoticeperiod(job.noticeperiod && job.noticeperiod !== "Not specified" ? job.noticeperiod : "Immediate Joiner");
         setDepartment(job.department || "");
 
-        // Sector: saved one, else the sector that contains the saved category
-        const sector = SectorCategories[job.sector]
-          ? job.sector
-          : JobSectors.find((s) => SectorCategories[s].includes(job.jobcategory)) || DEFAULT_SECTOR;
+        // Sector: saved one, else the sector that contains the saved category,
+        // else a typed-in sector ("Other"), else the default
+        const savedSector = (job.sector || "").trim();
+        const sectorOfCategory = JobSectors.find((s) => SectorCategories[s].includes(job.jobcategory));
+        let sector;
+        if (SectorCategories[savedSector]) sector = savedSector;
+        else if (sectorOfCategory) sector = sectorOfCategory;
+        else if (savedSector && savedSector !== "Not specified") sector = "Other";
+        else sector = DEFAULT_SECTOR;
         setJobSector(sector);
+        setOtherSector(sector === "Other" ? savedSector : "");
 
-        if (SectorCategories[sector].includes(job.jobcategory)) {
+        if (categoriesFor(sector).includes(job.jobcategory)) {
           setJobCategory(job.jobcategory);
           setShowOtherCategory(false);
           setOtherCategory("");
@@ -264,24 +288,21 @@ const AddJob = () => {
   }, [designation, jobcategory, otherCategory, selectedProducts, salary, categoryTouched, productTouched, companyToken, backendUrl]);
 
   // ── Location helpers ──────────────────────────────────────────────────────
-  const addLocation = (raw) => {
-    const val = raw.trim();
-    if (val && !locations.includes(val)) {
-      setLocations((prev) => [...prev, val]);
-    }
-    setLocationInput("");
+  // A single-line box drops line breaks from pasted text, so turn pasted
+  // lists (Excel column, WhatsApp, one city per line) into "A, B, C"
+  const handleLocationPaste = (e) => {
+    const pasted = e.clipboardData.getData("text");
+    if (!/[\r\n\t]/.test(pasted)) return; // plain text: let the browser paste it
+    e.preventDefault();
+    const insert = parseLocations(pasted).join(", ");
+    const { selectionStart, selectionEnd, value } = e.target;
+    const before = value.slice(0, selectionStart).replace(/[\s,;]*$/, "");
+    const after = value.slice(selectionEnd).replace(/^[\s,;]*/, "");
+    setLocationText([before, insert, after].filter(Boolean).join(", "));
   };
 
-  const handleLocationKeyDown = (e) => {
-    if (e.key === "Enter" || e.key === ",") {
-      e.preventDefault();
-      addLocation(locationInput);
-    }
-  };
-
-  const removeLocation = (loc) => {
-    setLocations((prev) => prev.filter((l) => l !== loc));
-  };
+  // Tidy the text to "A, B, C" when leaving the box
+  const handleLocationBlur = () => setLocationText(locations.join(", "));
 
   // ── Product (checkbox) helpers ────────────────────────────────────────────
   const handleProductToggle = (p) => {
@@ -295,7 +316,9 @@ const AddJob = () => {
   const handleSectorChange = (e) => {
     const value = e.target.value;
     setJobSector(value);
-    handleCategoryChange({ target: { value: SectorCategories[value][0] } });
+    if (value !== "Other") setOtherSector("");
+    // "Other" sector has no preset categories, so its category is "Other" (typed in)
+    handleCategoryChange({ target: { value: categoriesFor(value)[0] || "Other" } });
   };
 
   // ── Category change ───────────────────────────────────────────────────────
@@ -339,6 +362,7 @@ const AddJob = () => {
       if (salaryNum <= 0 || isNaN(salaryNum)) { toast.error("Please enter a valid salary"); setFormStep(1); return; }
       if (locations.length === 0) { toast.error("Please add at least one location"); setFormStep(1); return; }
       if (jobchannel === "Other" && !otherChannel.trim()) { toast.error("Please specify the channel"); setFormStep(2); return; }
+      if (jobsector === "Other" && !otherSector.trim()) { toast.error("Please specify the sector"); setFormStep(2); return; }
       if (jobcategory === "Other" && !otherCategory.trim()) { toast.error("Please specify the category"); setFormStep(2); return; }
       if (selectedProducts.length === 0) { toast.error("Please select at least one product"); setFormStep(2); return; }
 
@@ -359,7 +383,7 @@ const AddJob = () => {
         jobcategory: finalCategory,
         noticeperiod,
         salary: salaryNum,
-        sector: jobsector,
+        sector: jobsector === "Other" ? otherSector.trim() : jobsector,
         department: department.trim(),
       };
       const headers = { headers: { token: companyToken, "Content-Type": "application/json" } };
@@ -381,11 +405,11 @@ const AddJob = () => {
       toast.success("Job posted successfully!");
       setDesignation("");  // ← was setTitle("") - this was causing the error
       setSalary("");
-      setLocations([]);
-      setLocationInput("");
+      setLocationText("");
       setLevel("Fresher");
       setJobChannel("Agency Channel");
       setJobSector(DEFAULT_SECTOR);
+      setOtherSector("");
       setJobCategory(DEFAULT_CATEGORY);
       setSelectedProducts([CategoryProducts[DEFAULT_CATEGORY][0]]);
       setCategoryTouched(false);
@@ -414,6 +438,7 @@ const AddJob = () => {
     const textContent = quillRef.current.getText().trim();
     if (!textContent) { toast.error("Please add a job description before previewing"); return; }
     if (jobchannel === "Other" && !otherChannel.trim()) { toast.error("Please specify the channel"); return; }
+    if (jobsector === "Other" && !otherSector.trim()) { toast.error("Please specify the sector"); return; }
     if (jobcategory === "Other" && !otherCategory.trim()) { toast.error("Please specify the category"); return; }
     if (selectedProducts.length === 0) { toast.error("Please select at least one product"); return; }
     setFormStep(3);
@@ -451,6 +476,7 @@ const AddJob = () => {
 
   const getDisplayChannel = () => (jobchannel === "Other" ? otherChannel : jobchannel);
   const getDisplayCategory = () => (jobcategory === "Other" ? otherCategory : jobcategory);
+  const getDisplaySector = () => (jobsector === "Other" ? otherSector : jobsector);
 
   const isStep1Valid =
   designation.trim() && Number(salary) > 0 && !isNaN(Number(salary)) && locations.length > 0;
@@ -573,33 +599,24 @@ const AddJob = () => {
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Job Location(s) <span className="text-red-500">*</span>
                 </label>
-                <div className="w-full min-h-[48px] px-3 py-2 border border-gray-300 rounded-lg focus-within:ring-2 focus-within:ring-red-500 focus-within:border-red-500 flex flex-wrap gap-2 items-center transition-all duration-200">
-                  {locations.map((loc) => (
-                    <span
-                      key={loc}
-                      className="inline-flex items-center gap-1 px-3 py-1 bg-red-100 text-red-700 text-sm rounded-full"
-                    >
-                      {loc}
-                      <button
-                        type="button"
-                        onClick={() => removeLocation(loc)}
-                        className="hover:text-red-900 font-bold leading-none"
-                      >
-                        ×
-                      </button>
-                    </span>
-                  ))}
-                  <input
-                    type="text"
-                    value={locationInput}
-                    onChange={(e) => setLocationInput(e.target.value)}
-                    onKeyDown={handleLocationKeyDown}
-                    onBlur={() => locationInput.trim() && addLocation(locationInput)}
-                    placeholder={locations.length === 0 ? "Type a city and press Enter…" : "Add more…"}
-                    className="flex-1 min-w-[160px] outline-none text-sm py-1"
-                  />
-                </div>
-                <p className="mt-1 text-xs text-gray-500">Press Enter or comma to add each location. Add "Remote" for remote work.</p>
+                <input
+                  type="text"
+                  value={locationText}
+                  onChange={(e) => setLocationText(e.target.value)}
+                  onPaste={handleLocationPaste}
+                  onBlur={handleLocationBlur}
+                  placeholder="e.g. Mumbai, Pune, Ahmedabad"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none text-sm transition-all duration-200"
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  Type or paste locations separated by commas — a pasted list (one per line) works too. Add "Remote" for remote work.
+                </p>
+                {locations.length > 0 && (
+                  <p className="mt-1 text-xs text-gray-700">
+                    <span className="font-semibold">{locations.length} location{locations.length === 1 ? "" : "s"}:</span>{" "}
+                    {locations.join(" · ")}
+                  </p>
+                )}
               </div>
             </div>
           </div>
@@ -650,10 +667,19 @@ const AddJob = () => {
                     onChange={handleSectorChange}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none bg-white transition-all duration-200"
                   >
-                    {JobSectors.map((s) => (
+                    {[...JobSectors, "Other"].map((s) => (
                       <option key={s} value={s}>{s}</option>
                     ))}
                   </select>
+                  {jobsector === "Other" && (
+                    <input
+                      type="text"
+                      placeholder="Specify sector"
+                      value={otherSector}
+                      onChange={(e) => setOtherSector(e.target.value)}
+                      className="w-full mt-2 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none transition-all duration-200"
+                    />
+                  )}
                 </div>
 
                 {/* Category — only the selected sector's categories */}
@@ -664,7 +690,7 @@ const AddJob = () => {
                     onChange={handleCategoryChange}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none bg-white transition-all duration-200"
                   >
-                    {[...SectorCategories[jobsector], "Other"].map((cat) => (
+                    {[...categoriesFor(jobsector), "Other"].map((cat) => (
                       <option key={cat} value={cat}>{cat}</option>
                     ))}
                   </select>
@@ -827,7 +853,7 @@ const AddJob = () => {
                     {locations.map((loc) => (
                       <span key={loc} className="px-3 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">{loc}</span>
                     ))}
-                    <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{jobsector}</span>
+                    <span className="px-3 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">{getDisplaySector()}</span>
                     <span className="px-3 py-1 rounded-full text-xs font-medium bg-fuchsia-100 text-fuchsia-800">{getDisplayCategory()}</span>
                     {selectedProducts.map((p) => (
                       <span key={p} className="px-3 py-1 rounded-full text-xs font-medium bg-purple-100 text-purple-800">{p}</span>

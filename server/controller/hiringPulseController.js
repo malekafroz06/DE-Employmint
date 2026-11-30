@@ -1,9 +1,8 @@
 import Job from "../models/Job.js";
 import JobApplication from "../models/JobApplication.js";
 import Company from "../models/Company.js";
-import User from "../models/User.js";
-import Resume from "../models/Resume.js";
 import { freshJobFilter } from "../utils/jobExpiry.js";
+import { loadCandidatePool } from "../utils/candidatePool.js";
 
 const MONTHS_BACK = 7;
 
@@ -75,54 +74,6 @@ const companyKey = (name) => {
   return words.join("");
 };
 
-// One entry per real person across portal sign-ups (User) and recruiter-uploaded
-// resumes (Resume). The same person can apply on the portal and also have their
-// resume uploaded by one or more recruiters, so records are matched by email,
-// then by mobile number. Sign-ups come first so a candidate's own profile wins
-// over parsed resume details; `firstSeen` is when they first appeared anywhere.
-const buildCandidatePool = (userDocs, resumeDocs) => {
-  const records = [
-    ...userDocs.map((u) => ({
-      email: u.emailId || u.email,
-      phone: u.mobileNo,
-      noticePeriod: u.noticePeriod,
-      totalExperience: u.totalExperience,
-      at: u.createdAt,
-    })),
-    ...resumeDocs.map((r) => ({
-      email: r.parsedData?.email,
-      phone: r.parsedData?.phone,
-      noticePeriod: r.candidateProfile?.professional?.noticePeriod,
-      totalExperience: r.candidateProfile?.professional?.totalExperience,
-      at: r.createdAt || r.uploadDate,
-    })),
-  ];
-
-  const people = [];
-  const byEmail = new Map();
-  const byPhone = new Map();
-  records.forEach((rec) => {
-    const email = String(rec.email || "").trim().toLowerCase();
-    // Placeholder addresses created for sign-ups without an email aren't real identities
-    const emailKey = email && !/@(clerk\.user|placeholder\.internal)$/.test(email) ? email : "";
-    const digits = String(rec.phone || "").replace(/\D/g, "");
-    const phoneKey = digits.length >= 10 ? digits.slice(-10) : "";
-    const at = rec.at ? new Date(rec.at).getTime() : 0;
-
-    let person = (emailKey && byEmail.get(emailKey)) || (phoneKey && byPhone.get(phoneKey));
-    if (!person) {
-      person = { firstSeen: at, noticePeriod: "", totalExperience: "" };
-      people.push(person);
-    }
-    if (at && (!person.firstSeen || at < person.firstSeen)) person.firstSeen = at;
-    if (!person.noticePeriod && rec.noticePeriod) person.noticePeriod = String(rec.noticePeriod);
-    if (!person.totalExperience && rec.totalExperience) person.totalExperience = String(rec.totalExperience);
-    if (emailKey) byEmail.set(emailKey, person);
-    if (phoneKey) byPhone.set(phoneKey, person);
-  });
-  return people;
-};
-
 // "5 years 6 months" → 5.5, "6 months" → 0.5, "3+ yrs" → 3, "Fresher" → 0; null if unknown
 const experienceInYears = (text) => {
   const s = String(text || "").toLowerCase();
@@ -179,8 +130,7 @@ export const getHiringPulseStats = async (req, res) => {
     const [
       activeJobs,
       hiringCompanyIds,
-      userDocs,
-      resumeDocs,
+      candidatePool,
       companyDocs,
       applicationsThisMonth,
       applicationsLastMonth,
@@ -190,23 +140,13 @@ export const getHiringPulseStats = async (req, res) => {
       applicationsByRoleAgg,
       industrySplitAgg,
       monthlyTrendAgg,
-      roleGrowthAgg,
       industryGrowthAgg,
       highestSalaryJob,
     ] = await Promise.all([
       Job.countDocuments(activeJob),
       Job.distinct("companyId", activeJob),
-      // Candidates who signed up on the portal (and apply to jobs)...
-      User.find({}, { email: 1, emailId: 1, mobileNo: 1, noticePeriod: 1, totalExperience: 1, createdAt: 1 }).lean(),
-      // ...and candidates whose resumes recruiters uploaded and we parsed
-      Resume.find({}, {
-        "parsedData.email": 1,
-        "parsedData.phone": 1,
-        "candidateProfile.professional.noticePeriod": 1,
-        "candidateProfile.professional.totalExperience": 1,
-        createdAt: 1,
-        uploadDate: 1,
-      }).lean(),
+      // Everyone on the portal: sign-ups plus resumes recruiters uploaded (deduped)
+      loadCandidatePool(),
       Company.find({}, { name: 1, createdAt: 1 }).lean(),
       JobApplication.countDocuments({ date: { $gte: startOfThisMonthMs } }),
       JobApplication.countDocuments({ date: { $gte: startOfLastMonthMs, $lt: startOfThisMonthMs } }),
@@ -303,12 +243,6 @@ export const getHiringPulseStats = async (req, res) => {
         { $sort: { _id: 1 } },
       ]),
       Job.aggregate([
-        { $match: { date: { $gte: startOfLastMonthMs } } },
-        { $project: { label: roleExpr(), date: 1 } },
-        { $match: { label: { $nin: [null, ""] } } },
-        ...groupByLabelStages(monthSplit(startOfThisMonthMs, startOfLastMonthMs)),
-      ]),
-      Job.aggregate([
         { $match: { date: { $gte: startOfLastMonthMs }, jobcategory: { $nin: NO_CATEGORY } } },
         { $project: { label: { $trim: { input: "$jobcategory" } }, date: 1 } },
         ...groupByLabelStages(monthSplit(startOfThisMonthMs, startOfLastMonthMs)),
@@ -359,7 +293,11 @@ export const getHiringPulseStats = async (req, res) => {
       ? { city: locationsAgg[0].label, jobs: locationsAgg[0].jobs }
       : null;
 
-    const fastestGrowingRole = pickFastestGrowing(roleGrowthAgg);
+    // "Fastest Growing Role" is the role in highest demand: the most active postings
+    // (same as #1 in Top Roles in Demand), as the client asked
+    const fastestGrowingRole = topRolesAgg.length
+      ? { label: topRolesAgg[0].label, jobs: topRolesAgg[0].jobs }
+      : null;
     const fastestGrowingIndustry = pickFastestGrowing(industryGrowthAgg);
 
     // Share of all categorised active jobs: top 5 industries, the rest as "Others"
@@ -382,7 +320,6 @@ export const getHiringPulseStats = async (req, res) => {
     }
 
     // Candidate Intelligence covers everyone on the portal: sign-ups and uploaded resumes
-    const candidatePool = buildCandidatePool(userDocs, resumeDocs);
     const totalCandidates = candidatePool.length;
     const newCandidatesThisMonth = candidatePool.filter((p) => p.firstSeen >= startOfThisMonthMs).length;
     const newCandidatesLastMonth = candidatePool.filter((p) => p.firstSeen >= startOfLastMonthMs && p.firstSeen < startOfThisMonthMs).length;
@@ -426,7 +363,8 @@ export const getHiringPulseStats = async (req, res) => {
           activeJobs: { value: activeJobs },
           hiringCompanies: { value: hiringCompanies },
           totalCompanies: { value: totalCompanies },
-          newCandidates: { value: newCandidatesThisMonth, deltaPct: pctChange(newCandidatesThisMonth, newCandidatesLastMonth) },
+          // All-time total, the same number as Post Job's "Available Candidates"
+          newCandidates: { value: totalCandidates, deltaPct: null },
           newCompanies: { value: newCompaniesThisMonth, deltaPct: pctChange(newCompaniesThisMonth, newCompaniesLastMonth) },
           applicationsReceived: { value: applicationsThisMonth, deltaPct: pctChange(applicationsThisMonth, applicationsLastMonth) },
         },

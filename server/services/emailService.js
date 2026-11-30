@@ -234,6 +234,102 @@ export const sendJobMatchEmail = async (alert, matchingJobs) => {
   }
 };
 
+// ── Contact Us emails ──────────────────────────────────────────────────────
+
+// Form values go into email HTML, so escape them
+const escapeHtml = (value) =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// SENDER_EMAIL is the branded address (same as the admin reply email);
+// EMAIL_FROM is the address the job alert emails already send from
+const contactSender = () => ({
+  name: 'DE employmint',
+  email: process.env.SENDER_EMAIL || process.env.EMAIL_FROM,
+});
+
+const inquiryDetailsHtml = (inquiry) => {
+  const rows = [
+    ['Name', inquiry.fullName],
+    ['Email', inquiry.workEmail],
+    ['Phone', inquiry.phoneNumber],
+    ['Company', inquiry.company],
+  ]
+    .map(([label, value]) => `
+      <tr>
+        <td style="padding: 6px 12px 6px 0; color: #6b7280; font-size: 14px; white-space: nowrap; vertical-align: top;">${label}</td>
+        <td style="padding: 6px 0; color: #1f2937; font-size: 14px;">${escapeHtml(value)}</td>
+      </tr>`)
+    .join('');
+  const message = inquiry.additionalInfo
+    ? `<div style="background: white; border-left: 4px solid #FF0000; padding: 16px 20px; border-radius: 4px; margin-top: 16px;">
+         <p style="color: #6b7280; font-size: 13px; margin: 0 0 6px 0;">Message</p>
+         <p style="color: #1f2937; font-size: 15px; margin: 0; white-space: pre-line;">${escapeHtml(inquiry.additionalInfo)}</p>
+       </div>`
+    : '';
+  return `<table style="border-collapse: collapse;">${rows}</table>${message}`;
+};
+
+const brandedEmailHtml = (bodyHtml) => `
+  <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+    <div style="background: linear-gradient(135deg, #FF0000, #CC0000); padding: 24px; border-radius: 8px 8px 0 0; text-align: center;">
+      <h1 style="color: white; margin: 0; font-size: 24px;">DE employmint</h1>
+    </div>
+    <div style="background: #f9f9f9; padding: 32px; border-radius: 0 0 8px 8px; border: 1px solid #e5e7eb;">
+      ${bodyHtml}
+    </div>
+  </div>
+`;
+
+/**
+ * "We received your query" email to the person who submitted Contact Us
+ */
+export const sendContactConfirmationEmail = async (inquiry) => {
+  await apiInstance.sendTransacEmail({
+    to: [{ email: inquiry.workEmail, name: inquiry.fullName }],
+    sender: contactSender(),
+    subject: 'We have received your query — DE employmint',
+    htmlContent: brandedEmailHtml(`
+      <p style="color: #374151; font-size: 16px; margin-top: 0;">Dear <strong>${escapeHtml(inquiry.fullName)}</strong>,</p>
+      <p style="color: #374151; font-size: 15px;">
+        Thank you for contacting DE employmint. We have received your query and our team will get back to you shortly.
+      </p>
+      <p style="color: #374151; font-size: 15px; margin-bottom: 8px;">Here is a copy of what you sent us:</p>
+      ${inquiryDetailsHtml(inquiry)}
+      <p style="color: #6b7280; font-size: 14px; margin-bottom: 0; margin-top: 24px;">
+        Regards,<br/><strong>DE employmint Team</strong>
+      </p>
+    `),
+  });
+};
+
+/**
+ * New-query alert to the team (only when CONTACT_NOTIFY_EMAIL is set)
+ */
+export const sendContactNotificationEmail = async (inquiry) => {
+  const notifyTo = process.env.CONTACT_NOTIFY_EMAIL;
+  if (!notifyTo) return false;
+  await apiInstance.sendTransacEmail({
+    to: notifyTo.split(',').map((email) => ({ email: email.trim() })).filter((r) => r.email),
+    sender: contactSender(),
+    replyTo: { email: inquiry.workEmail, name: inquiry.fullName },
+    subject: `New Contact Us query from ${inquiry.fullName} (${inquiry.company})`,
+    htmlContent: brandedEmailHtml(`
+      <p style="color: #374151; font-size: 16px; margin-top: 0;">A new query was submitted on the Contact Us page:</p>
+      ${inquiryDetailsHtml(inquiry)}
+      <p style="color: #6b7280; font-size: 13px; margin-bottom: 0; margin-top: 24px;">
+        Received ${new Date(inquiry.createdAt || Date.now()).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} IST.
+        Reply to this email to answer the sender directly.
+      </p>
+    `),
+  });
+  return true;
+};
+
 /**
  * Test Brevo configuration
  */

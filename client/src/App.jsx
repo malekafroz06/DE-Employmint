@@ -24,6 +24,8 @@ import SearchResume from './pages/SearchResume';
 import JobAlerts from "./components/JobAlerts";
 import MainDashboard from "./pages/Maindashboard";
 import HiringPulse from "./pages/HiringPulse";
+import ViewPlans from "./pages/ViewPlans";
+import JoinLink from "./components/JoinLink";
 import "quill/dist/quill.snow.css";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -145,7 +147,10 @@ const App = () => {
         <Route path="/apply-job/:id" element={<ApplyJob />} />
         <Route path="/job/:id" element={<ApplyJob />} />
         <Route path="/JobAlert" element={<JobAlert />} />
-        <Route path="/recruiter-login" element={<RecruiterLogin />} />
+        {/* Shareable sign-up links; /recruiter-login kept for old links */}
+        <Route path="/join/recruiter" element={<JoinLink as="recruiter" />} />
+        <Route path="/join/candidate" element={<JoinLink as="candidate" />} />
+        <Route path="/recruiter-login" element={<JoinLink as="recruiter" />} />
         <Route path="/applications" element={<Applications />}>
           <Route path="resume-parsing" element={<ResumeParsing />} />
           <Route path="my-profile" element={<MyProfile />} />
@@ -155,6 +160,7 @@ const App = () => {
         <Route path="/JobCategories" element={<JobCategories />} />
         <Route path="/JobListing" element={<JobListing />} />
         <Route path="/hiring-pulse" element={<HiringPulse />} />
+        <Route path="/plans" element={<ViewPlans />} />
         <Route path="/company/:id" element={<PublicCompanyProfile />} />
         <Route path="/contact" element={<ContactUs />} />
         <Route path="/assessment" element={<AssessmentPage />} />

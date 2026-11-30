@@ -1,4 +1,4 @@
-import User from "../models/User.js";
+import { loadCandidatePool } from "../utils/candidatePool.js";
 
 // Escape any user-supplied text before using it inside a RegExp
 const escapeRegex = (s = "") => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -44,30 +44,20 @@ export const getCandidateInsights = async (req, res) => {
     const product = String(req.query.product || "").trim();
     const budget = Number(req.query.salary);
 
-    const conds = [];
-    if (designation) {
-      conds.push({ currentDesignation: { $regex: escapeRegex(designation), $options: "i" } });
-    }
-    if (category) {
-      const rx = { $regex: escapeRegex(category), $options: "i" };
-      conds.push({ $or: [{ category: rx }, { jobCategory: rx }, { sector: rx }] });
-    }
-    if (product) {
-      conds.push({ selectedProducts: { $regex: escapeRegex(product), $options: "i" } });
-    }
-    const poolFilter = conds.length ? { $and: conds } : {};
+    const designationRx = designation ? new RegExp(escapeRegex(designation), "i") : null;
+    const categoryRx = category ? new RegExp(escapeRegex(category), "i") : null;
+    const productRx = product ? new RegExp(escapeRegex(product), "i") : null;
 
     // "Available Candidates" is the pool that currently fits the position
-    // (Designation / Category / Product typed so far) — with nothing typed
-    // yet, that pool is the whole database, and it narrows the moment the
-    // recruiter starts typing a Designation.
-    const matched = await User.find(poolFilter, {
-      currentDesignation: 1,
-      jobChangeStatus: 1,
-      noticePeriod: 1,
-      expectedCTC: 1,
-      currentCTC: 1,
-    }).lean();
+    // (Designation / Category / Product typed so far). The pool is everyone on
+    // the portal — sign-ups plus resumes uploaded by any recruiter, each person
+    // once — so with nothing typed it equals Hiring Pulse's candidate total.
+    const pool = await loadCandidatePool();
+    const matched = pool.filter((c) =>
+      (!designationRx || designationRx.test(c.designation)) &&
+      (!categoryRx || c.categories.some((v) => categoryRx.test(v))) &&
+      (!productRx || c.products.some((v) => productRx.test(v)))
+    );
     const availableCandidates = matched.length;
 
     let activelyLooking = 0;
