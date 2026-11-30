@@ -149,7 +149,7 @@ const Navbar = () => {
         <nav
           className={`transition-all duration-500 ${
             scrolled
-              ? "mx-2 sm:mx-4 my-3 max-w-6xl md:mx-auto bg-white/95 backdrop-blur-lg rounded-2xl shadow-xl border border-gray-100/50 py-3 sm:py-4 px-4 sm:px-6"
+              ? "mx-2 sm:mx-4 my-3 max-w-7xl md:mx-auto bg-white/95 backdrop-blur-lg rounded-2xl shadow-xl border border-gray-100/50 py-3 sm:py-4 px-4 sm:px-6"
               : "mx-4 sm:mx-8 rounded-xl bg-white shadow-lg border-b border-gray-100 py-4 sm:py-6 px-4 sm:px-8"
           } flex justify-between items-center min-h-[60px]`}
           style={{
@@ -179,13 +179,13 @@ const Navbar = () => {
           </div>
 
           {/* Desktop Navigation - Hidden below 1280px so items never get cramped */}
-          <div className="hidden xl:flex items-center flex-1 justify-center mx-4">
-            <div className="flex items-center gap-4 text-gray-700 font-medium">
+          <div className="hidden xl:flex items-center flex-1 min-w-0 justify-center mx-3">
+            <div className="flex items-center gap-1 text-gray-700 font-medium">
               {navItems.map((item, index) => (
                 <Link
                   key={item.path}
                   to={item.path}
-                  className={`flex items-center gap-2 px-2 py-2 rounded-lg transition-all duration-300 relative ${
+                  className={`flex items-center gap-2 px-3 py-2 rounded-lg transition-all duration-300 relative ${
                     isActiveLink(item.path)
                       ? "text-red-600 bg-red-50 shadow-sm"
                       : "hover:text-red-600 hover:bg-red-50/50"
@@ -204,7 +204,7 @@ const Navbar = () => {
           </div>
 
           {/* Desktop Right Section - Hidden below 1280px */}
-          <div className="hidden xl:flex items-center gap-4 flex-shrink-0">
+          <div className="hidden xl:flex items-center gap-3 flex-shrink-0">
             {user ? (
               <div className="flex items-center gap-3 relative">
                 <span className="hidden 2xl:block text-sm text-gray-600">
@@ -288,7 +288,7 @@ const Navbar = () => {
               <>
                 <button
                   onClick={handleRecruiterClick}
-                  className={`text-sm font-medium transition-all duration-300 px-6 py-2.5 rounded-xl shadow-md hover:shadow-lg whitespace-nowrap transform hover:scale-105 ${
+                  className={`text-sm font-medium transition-all duration-300 px-5 py-2.5 rounded-xl shadow-md hover:shadow-lg whitespace-nowrap transform hover:scale-105 ${
                     companyToken
                       ? "bg-green-500 text-white hover:bg-green-600"
                       : "text-white"
@@ -299,7 +299,7 @@ const Navbar = () => {
                 </button>
                 <button
                   onClick={() => openSignIn()}
-                  className="text-white px-6 py-2.5 rounded-xl font-medium text-sm shadow-md hover:shadow-lg transition-all duration-300 transform hover:scale-105"
+                  className="text-white px-5 py-2.5 rounded-xl font-medium text-sm shadow-md hover:shadow-lg whitespace-nowrap transition-all duration-300 transform hover:scale-105"
                   style={{ backgroundColor: "#FF0000" }}
                 >
                   Job Seeker

@@ -91,6 +91,53 @@ const ViewPlans = () => {
 
   if (!isRecruiter) return null;
 
+  // Plans aren't final yet: the full page shows only when running locally
+  // (npm run dev); the live site shows "Coming Soon".
+  if (!import.meta.env.DEV) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex items-center justify-center px-4 py-16">
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="bg-white rounded-2xl shadow-lg border border-gray-100 p-8 sm:p-12 max-w-lg w-full text-center"
+          >
+            <div className="w-14 h-14 mx-auto mb-5 rounded-2xl flex items-center justify-center" style={{ backgroundColor: "#FEE2E2" }}>
+              <Sparkles size={26} style={{ color: RED }} />
+            </div>
+            <p className="text-xs font-extrabold uppercase tracking-wide mb-2" style={{ color: RED }}>
+              Recruiter Plans
+            </p>
+            <h1 className="text-3xl sm:text-4xl font-bold mb-3" style={{ color: NAVY }}>
+              Coming Soon
+            </h1>
+            <p className="text-gray-500 text-sm sm:text-base mb-8">
+              We're putting the finishing touches on our recruiter plans. Check back soon!
+            </p>
+            <div className="flex flex-col sm:flex-row gap-3 justify-center">
+              <button
+                onClick={() => navigate("/dashboard/manage-job")}
+                className="px-6 py-2.5 rounded-xl text-sm font-semibold text-white shadow-md hover:shadow-lg transition-all"
+                style={{ backgroundColor: RED }}
+              >
+                Go to Dashboard
+              </button>
+              <button
+                onClick={() => navigate("/contact")}
+                className="px-6 py-2.5 rounded-xl text-sm font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 transition-all"
+              >
+                Contact Us
+              </button>
+            </div>
+          </motion.div>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
   const handleCta = (action) => {
     if (action === "contact") navigate("/contact");
     else navigate("/dashboard/manage-job");
