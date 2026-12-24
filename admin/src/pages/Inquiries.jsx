@@ -5,7 +5,7 @@ import { useAdmin } from '../context/AdminContext'
 import { Trash2, ChevronLeft, ChevronRight, Send, X } from 'lucide-react'
 
 const STATUS_STYLES = {
-  new: 'bg-blue-100 text-blue-700',
+  new: 'bg-accent-100 text-accent-700',
   replied: 'bg-green-100 text-green-700',
 }
 
@@ -92,7 +92,7 @@ export default function Inquiries() {
         <select
           value={status}
           onChange={(e) => { setStatus(e.target.value); setPage(1) }}
-          className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-300"
+          className="text-sm border border-slate-200 rounded-lg px-3 py-2 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-300"
         >
           <option value="">All Status</option>
           <option value="new">New</option>
@@ -143,7 +143,7 @@ export default function Inquiries() {
                       <div className="flex items-center justify-end gap-2">
                         <button
                           onClick={() => { setReplyModal(inq); setReplyMessage('') }}
-                          className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition-colors"
+                          className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded-lg bg-brand-50 text-brand-600 hover:bg-brand-100 transition-colors"
                         >
                           <Send size={13} />
                           Reply
@@ -220,7 +220,7 @@ export default function Inquiries() {
                 onChange={(e) => setReplyMessage(e.target.value)}
                 placeholder="Type your reply here..."
                 rows={5}
-                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-300 resize-none"
+                className="w-full border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-700 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-300 resize-none"
               />
             </div>
 
@@ -234,7 +234,7 @@ export default function Inquiries() {
               <button
                 onClick={handleReply}
                 disabled={replying || !replyMessage.trim()}
-                className="flex items-center gap-2 px-5 py-2 text-sm rounded-lg bg-indigo-600 text-white font-medium hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                className="flex items-center gap-2 px-5 py-2 text-sm rounded-lg bg-brand-600 text-white font-medium hover:bg-brand-700 disabled:opacity-50 transition-colors"
               >
                 <Send size={14} />
                 {replying ? 'Sending...' : 'Send Reply'}

@@ -58,7 +58,7 @@ export default function Applications() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h2 className="text-xl font-bold text-slate-800">Applications <span className="text-slate-400 text-base font-normal">({pagination.total ?? 0})</span></h2>
         <select
-          className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+          className="border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500"
           value={status}
           onChange={(e) => { setStatus(e.target.value); setPage(1) }}
         >

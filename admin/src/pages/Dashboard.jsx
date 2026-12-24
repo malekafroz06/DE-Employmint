@@ -13,7 +13,8 @@ const STATUS_COLORS = {
   rejected: '#ef4444',
 }
 
-const CATEGORY_COLORS = ['#6366f1', '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#3b82f6']
+// Brand-led palette: red, yellow, then neutral/supporting tones
+const CATEGORY_COLORS = ['#e00000', '#ffca28', '#475569', '#ff5c5c', '#f59e0b', '#94a3b8']
 
 function StatCard({ label, value, sub, icon: Icon, color }) {
   return (
@@ -47,7 +48,7 @@ export default function Dashboard() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-600" />
+        <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-brand-600" />
       </div>
     )
   }
@@ -68,9 +69,9 @@ export default function Dashboard() {
 
       {/* Stat Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-        <StatCard label="Total Users" value={stats?.totalUsers} sub={stats?.recentUsers} icon={Users} color="bg-indigo-500" />
-        <StatCard label="Companies" value={stats?.totalCompanies} sub={stats?.recentCompanies} icon={Building2} color="bg-purple-500" />
-        <StatCard label="Jobs" value={stats?.totalJobs} sub={stats?.recentJobs} icon={Briefcase} color="bg-sky-500" />
+        <StatCard label="Total Users" value={stats?.totalUsers} sub={stats?.recentUsers} icon={Users} color="bg-brand-500" />
+        <StatCard label="Companies" value={stats?.totalCompanies} sub={stats?.recentCompanies} icon={Building2} color="bg-slate-700" />
+        <StatCard label="Jobs" value={stats?.totalJobs} sub={stats?.recentJobs} icon={Briefcase} color="bg-brand-800" />
         <StatCard label="Applications" value={stats?.totalApplications} icon={FileText} color="bg-amber-500" />
         <StatCard label="Sub-Users" value={stats?.totalSubUsers} icon={UserCheck} color="bg-emerald-500" />
       </div>

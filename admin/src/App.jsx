@@ -10,7 +10,9 @@ import Layout from './pages/Layout'
 import Dashboard from './pages/Dashboard'
 import Users from './pages/Users'
 import Companies from './pages/Companies'
-import Jobs from './pages/Jobs'
+import Posts from './pages/Posts'
+import EditPost from './pages/EditPost'
+import Cvs from './pages/Cvs'
 import Applications from './pages/Applications'
 import Inquiries from './pages/Inquiries'
 
@@ -32,7 +34,10 @@ export default function App() {
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="users" element={<Users />} />
             <Route path="companies" element={<Companies />} />
-            <Route path="jobs" element={<Jobs />} />
+            <Route path="posts" element={<Posts />} />
+            <Route path="posts/:id/edit" element={<EditPost />} />
+            <Route path="jobs" element={<Navigate to="/posts" replace />} />
+            <Route path="cvs" element={<Cvs />} />
             <Route path="applications" element={<Applications />} />
             <Route path="inquiries" element={<Inquiries />} />
           </Route>

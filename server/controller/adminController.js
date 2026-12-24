@@ -232,7 +232,7 @@ export const getJobs = async (req, res) => {
       .skip((page - 1) * limit)
       .limit(limit)
       .populate('companyId', 'name image')
-      .select('title location level salary visible date companyId jobcategory');
+      .select('title designation location level salary visible date companyId jobcategory sector');
 
     res.json({
       success: true,
@@ -255,6 +255,79 @@ export const deleteJob = async (req, res) => {
     res.json({ success: true, message: 'Job deleted successfully' });
   } catch (error) {
     console.error('Delete job error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// Full job post for the admin edit form
+export const getJobById = async (req, res) => {
+  try {
+    const job = await Job.findById(req.params.id).populate('companyId', 'name image email');
+    if (!job) {
+      return res.status(404).json({ success: false, message: 'Job not found' });
+    }
+    res.json({ success: true, job });
+  } catch (error) {
+    console.error('Get job error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// Super admin can edit any company's job post (same fields recruiters can edit)
+export const updateJobByAdmin = async (req, res) => {
+  try {
+    const job = await Job.findById(req.params.id);
+    if (!job) {
+      return res.status(404).json({ success: false, message: 'Job not found' });
+    }
+
+    const {
+      title, designation, description, location, salary, level, sector,
+      jobcategory, jobchannel, noticeperiod, product, department, visible,
+    } = req.body;
+
+    const str = (v) => (typeof v === 'string' ? v.trim() : '');
+
+    if (title !== undefined) {
+      if (!str(title)) return res.status(400).json({ success: false, message: 'Job title is required' });
+      job.title = str(title);
+    }
+    if (description !== undefined) {
+      const plain = String(description).replace(/<[^>]*>/g, '').trim();
+      if (!plain) return res.status(400).json({ success: false, message: 'Job description is required' });
+      job.description = description;
+    }
+    if (location !== undefined) {
+      if (!str(location)) return res.status(400).json({ success: false, message: 'Location is required' });
+      job.location = str(location);
+    }
+    if (salary !== undefined) {
+      const num = Number(salary);
+      if (!(num > 0)) return res.status(400).json({ success: false, message: 'Please enter a valid salary' });
+      job.salary = num;
+    }
+    if (level !== undefined) {
+      if (!str(level)) return res.status(400).json({ success: false, message: 'Experience level is required' });
+      job.level = str(level);
+    }
+    if (designation !== undefined) job.designation = str(designation);
+    if (sector !== undefined) job.sector = str(sector);
+    if (department !== undefined) job.department = str(department);
+    if (jobcategory !== undefined) job.jobcategory = str(jobcategory) || 'Not specified';
+    if (jobchannel !== undefined) job.jobchannel = str(jobchannel) || 'Not specified';
+    if (noticeperiod !== undefined) job.noticeperiod = str(noticeperiod) || 'Not specified';
+    if (product !== undefined) {
+      job.product = (Array.isArray(product) ? product : String(product).split(','))
+        .map((p) => String(p).trim())
+        .filter(Boolean);
+    }
+    if (visible !== undefined) job.visible = Boolean(visible);
+
+    const saved = await job.save();
+    await saved.populate('companyId', 'name image email');
+    res.json({ success: true, message: 'Post updated successfully', job: saved });
+  } catch (error) {
+    console.error('Admin update job error:', error);
     res.status(500).json({ success: false, message: 'Server error' });
   }
 };
