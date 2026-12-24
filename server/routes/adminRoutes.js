@@ -23,35 +23,43 @@ import { getCvs } from '../controller/adminCvController.js';
 
 const router = express.Router();
 
-// Brute-force guard for the login: at most 10 failed attempts per IP in 15 minutes.
-// (In-memory, so it resets when the server restarts — fine for a single server.)
+// Brute-force guard for the login: at most 10 failed attempts in 15 minutes per IP,
+// and per email address (the IP comes from proxy headers, which a client may fake;
+// the per-email limit still stops password guessing on one account).
+// In-memory, so it resets when the server restarts — fine for a single server.
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const LOGIN_MAX_FAILS = 10;
-const loginFails = new Map(); // ip → { count, resetAt }
+const loginFails = new Map(); // "ip:…" / "email:…" → { count, resetAt }
 
 const clientIp = (req) =>
-  String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() ||
   req.headers['x-real-ip'] ||
+  String(req.headers['x-forwarded-for'] || '').split(',').pop().trim() ||
   req.socket?.remoteAddress ||
   'unknown';
 
 const limitLoginAttempts = (req, res, next) => {
-  const ip = clientIp(req);
   const now = Date.now();
-  const entry = loginFails.get(ip);
-  if (entry && entry.resetAt <= now) loginFails.delete(ip);
-  const current = loginFails.get(ip);
-  if (current && current.count >= LOGIN_MAX_FAILS) {
-    const minutes = Math.ceil((current.resetAt - now) / 60000);
-    return res.status(429).json({ success: false, message: `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
+  const keys = [`ip:${clientIp(req)}`];
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (email) keys.push(`email:${email}`);
+
+  for (const key of keys) {
+    const e = loginFails.get(key);
+    if (e && e.resetAt <= now) loginFails.delete(key);
+    else if (e && e.count >= LOGIN_MAX_FAILS) {
+      const minutes = Math.ceil((e.resetAt - now) / 60000);
+      return res.status(429).json({ success: false, message: `Too many failed attempts. Try again in ${minutes} minute${minutes === 1 ? '' : 's'}.` });
+    }
   }
   // Count the attempt as failed unless the login succeeds
   res.on('finish', () => {
-    if (res.statusCode === 200) { loginFails.delete(ip); return; }
+    if (res.statusCode === 200) { keys.forEach((k) => loginFails.delete(k)); return; }
     if (res.statusCode !== 401) return;
-    const e = loginFails.get(ip) || { count: 0, resetAt: Date.now() + LOGIN_WINDOW_MS };
-    e.count++;
-    loginFails.set(ip, e);
+    keys.forEach((k) => {
+      const e = loginFails.get(k) || { count: 0, resetAt: Date.now() + LOGIN_WINDOW_MS };
+      e.count++;
+      loginFails.set(k, e);
+    });
   });
   next();
 };
