@@ -101,9 +101,11 @@ const DemoFriendlyRecruiterRoute = ({ children, requireAuth = false }) => {
   return children;
 };
 
-// After a candidate signs in, send them to Resume Parsing if they have no resume
-// yet. Happens once per sign-in (keyed on Clerk's lastSignInAt), so "Skip for
-// now" isn't undone on every page load, but the next login prompts again.
+// After a candidate signs in, land them on Resume Parsing. Happens once per
+// sign-in (keyed on Clerk's lastSignInAt), so they can move around freely
+// afterwards and a page reload doesn't send them back; the next login does.
+// Exception: a candidate who already has a resume and signed in from a job's
+// Apply page stays there to finish applying.
 const promptedSignIns = new Set(); // fallback when localStorage is unavailable
 const CandidateResumePrompt = () => {
   const { user } = useUser();
@@ -115,7 +117,8 @@ const CandidateResumePrompt = () => {
     if (!user || !userData || companyToken) return;
     if (userData._id && userData._id !== user.id) return; // data still from a previous user
     const resume = userData.resume;
-    if (typeof resume === "string" && resume.trim() && resume !== "undefined" && resume !== "null") return;
+    const hasResume = typeof resume === "string" && resume.trim() && resume !== "undefined" && resume !== "null";
+    if (hasResume && location.pathname.startsWith("/apply-job/")) return;
 
     const key = `resumePrompted_${user.id}_${user.lastSignInAt ? new Date(user.lastSignInAt).getTime() : ""}`;
     try {

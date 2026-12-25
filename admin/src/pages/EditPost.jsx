@@ -46,7 +46,7 @@ function SelectWithOther({ options, value, onChange, placeholder }) {
       >
         {!selectValue && <option value="">Select…</option>}
         {options.map((o) => <option key={o} value={o}>{o}</option>)}
-        <option value={OTHER}>Other</option>
+        <option value={OTHER}>Add</option>
       </select>
       {otherMode && (
         <input
@@ -98,6 +98,9 @@ export default function EditPost() {
           jobchannel: j.jobchannel && j.jobchannel !== 'Not specified' ? j.jobchannel : '',
           noticeperiod: j.noticeperiod && j.noticeperiod !== 'Not specified' ? j.noticeperiod : '',
           department: j.department || '',
+          ageMin: j.ageMin ? String(j.ageMin) : '',
+          ageMax: j.ageMax ? String(j.ageMax) : '',
+          gender: ['Any', 'Male', 'Female'].includes(j.gender) ? j.gender : 'Any',
           visible: j.visible !== false,
         })
       } catch (err) {
@@ -171,6 +174,14 @@ export default function EditPost() {
     if (!form.location.trim()) return toast.error('Please add at least one location')
     if (!form.level.trim()) return toast.error('Please choose an experience level')
     if (!descriptionText) return toast.error('Job description is required')
+    const ageMin = form.ageMin ? Number(form.ageMin) : null
+    const ageMax = form.ageMax ? Number(form.ageMax) : null
+    if ([ageMin, ageMax].some((n) => n !== null && (!Number.isInteger(n) || n < 18 || n > 70))) {
+      return toast.error('Age must be a whole number between 18 and 70')
+    }
+    if (ageMin !== null && ageMax !== null && ageMin > ageMax) {
+      return toast.error('Minimum age cannot be more than maximum age')
+    }
 
     setSaving(true)
     try {
@@ -188,6 +199,9 @@ export default function EditPost() {
         jobchannel: form.jobchannel.trim(),
         noticeperiod: form.noticeperiod.trim(),
         department: form.department.trim(),
+        ageMin,
+        ageMax,
+        gender: form.gender,
         visible: form.visible,
       })
       if (data.success) {
@@ -286,7 +300,7 @@ export default function EditPost() {
         <h3 className="font-semibold text-gray-900 mb-4">Job details</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           <Field label="Sector">
-            <SelectWithOther options={JobSectors} value={form.sector} onChange={handleSectorChange} placeholder="Specify sector" />
+            <SelectWithOther options={JobSectors} value={form.sector} onChange={handleSectorChange} placeholder="Add sector" />
           </Field>
 
           <Field label="Category">
@@ -296,12 +310,12 @@ export default function EditPost() {
                 options={categoryOptions}
                 value={form.jobcategory}
                 onChange={handleCategoryChange}
-                placeholder="Specify category"
+                placeholder="Add category"
               />
             ) : (
               <input
                 className={inputCls}
-                placeholder="Specify category"
+                placeholder="Add category"
                 value={form.jobcategory}
                 onChange={(e) => handleCategoryChange(e.target.value)}
               />
@@ -348,7 +362,7 @@ export default function EditPost() {
           </Field>
 
           <Field label="Channel">
-            <SelectWithOther options={JobChannels} value={form.jobchannel} onChange={set('jobchannel')} placeholder="Specify channel" />
+            <SelectWithOther options={JobChannels} value={form.jobchannel} onChange={set('jobchannel')} placeholder="Add channel" />
           </Field>
 
           <Field label="Notice period">
@@ -368,6 +382,38 @@ export default function EditPost() {
               value={form.department}
               onChange={(e) => set('department')(e.target.value)}
             />
+          </Field>
+
+          <Field label="Age" hint="Years. Leave empty if there is no age limit.">
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                min="18"
+                max="70"
+                placeholder="From"
+                aria-label="Minimum age"
+                className={`${inputCls} min-w-0`}
+                value={form.ageMin}
+                onChange={(e) => set('ageMin')(e.target.value)}
+              />
+              <span className="text-sm text-gray-400">to</span>
+              <input
+                type="number"
+                min="18"
+                max="70"
+                placeholder="To"
+                aria-label="Maximum age"
+                className={`${inputCls} min-w-0`}
+                value={form.ageMax}
+                onChange={(e) => set('ageMax')(e.target.value)}
+              />
+            </div>
+          </Field>
+
+          <Field label="Gender">
+            <select className={inputCls} value={form.gender} onChange={(e) => set('gender')(e.target.value)}>
+              {['Any', 'Male', 'Female'].map((g) => <option key={g} value={g}>{g}</option>)}
+            </select>
           </Field>
         </div>
       </section>

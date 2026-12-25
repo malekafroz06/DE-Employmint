@@ -18,6 +18,10 @@ const jobSchema = new mongoose.Schema({
     sector: {type:String,required:false,default: ""},
       jobcategory: {type:String,required:false,default: "Not specified"},
         jobchannel: {type:String,required:false,default: "Not specified"},
+    // Optional candidate requirements: age range (either end may be empty) and gender
+    ageMin: { type: Number, default: null },
+    ageMax: { type: Number, default: null },
+    gender: { type: String, enum: ["Any", "Male", "Female"], default: "Any" },
     date: {type:Number,required:true},
     visible: {type:Boolean, default: true},
     companyId: {type: mongoose.Schema.Types.ObjectId, ref: "Company", required: true},

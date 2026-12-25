@@ -6,6 +6,7 @@ import JobApplication from '../models/JobApplication.js';
 import SubUser from '../models/SubUser.js';
 import ContactInquiry from '../models/ContactInquiry.js';
 import bcrypt from 'bcryptjs';
+import { parseJobRequirements } from '../utils/jobRequirements.js';
 import jwt from 'jsonwebtoken';
 import SibApiV3Sdk from '@getbrevo/brevo';
 
@@ -322,6 +323,17 @@ export const updateJobByAdmin = async (req, res) => {
         .filter(Boolean);
     }
     if (visible !== undefined) job.visible = Boolean(visible);
+    if (['ageMin', 'ageMax', 'gender'].some((k) => req.body[k] !== undefined)) {
+      const r = parseJobRequirements({
+        ageMin: req.body.ageMin !== undefined ? req.body.ageMin : job.ageMin,
+        ageMax: req.body.ageMax !== undefined ? req.body.ageMax : job.ageMax,
+        gender: req.body.gender !== undefined ? req.body.gender : job.gender,
+      });
+      if (r.error) return res.status(400).json({ success: false, message: r.error });
+      job.ageMin = r.ageMin;
+      job.ageMax = r.ageMax;
+      job.gender = r.gender;
+    }
 
     const saved = await job.save();
     await saved.populate('companyId', 'name image email');

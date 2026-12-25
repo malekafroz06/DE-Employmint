@@ -43,6 +43,16 @@ const SectorCategories = {
   "Prop Trading": ["Fundamental Analysis", "Technical Analysis", "Quant Analysis", "Algo Trading"],
 };
 const JobSectors = Object.keys(SectorCategories);
+// The "type your own" choice in the Sector / Category / Channel dropdowns.
+// Its value stays "Other" (that's what the rest of the form checks); it is shown as "Add".
+const OTHER = "Other";
+const optionLabel = (v) => (v === OTHER ? "Add" : v);
+
+// Optional candidate requirements
+const GENDER_OPTIONS = ["Any", "Male", "Female"];
+const AGE_LIMITS = { min: 18, max: 70 };
+const formatAgeRange = (min, max) =>
+  min && max ? `${min}–${max} yrs` : min ? `${min}+ yrs` : max ? `Up to ${max} yrs` : "";
 // Preset categories for a sector — none for "Other" (category and product are typed in)
 const categoriesFor = (sector) => SectorCategories[sector] || [];
 const DEFAULT_SECTOR = JobSectors[0];
@@ -148,6 +158,9 @@ const AddJob = () => {
   const [noticeperiod, setNoticeperiod] = useState("Immediate Joiner");
   const [department, setDepartment] = useState("");
   const [salary, setSalary] = useState("");
+  const [ageMin, setAgeMin] = useState("");
+  const [ageMax, setAgeMax] = useState("");
+  const [gender, setGender] = useState("Any");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formStep, setFormStep] = useState(1);
 
@@ -192,6 +205,9 @@ const AddJob = () => {
         setLevel(job.level || "Fresher");
         setNoticeperiod(job.noticeperiod && job.noticeperiod !== "Not specified" ? job.noticeperiod : "Immediate Joiner");
         setDepartment(job.department || "");
+        setAgeMin(job.ageMin ? String(job.ageMin) : "");
+        setAgeMax(job.ageMax ? String(job.ageMax) : "");
+        setGender(GENDER_OPTIONS.includes(job.gender) ? job.gender : "Any");
 
         // Sector: saved one, else the sector that contains the saved category,
         // else a typed-in sector ("Other"), else the default
@@ -312,6 +328,32 @@ const AddJob = () => {
     );
   };
 
+  // ── Products the recruiter types in ("+ Add" next to the product chips) ───
+  const [showAddProduct, setShowAddProduct] = useState(false);
+  const [newProduct, setNewProduct] = useState("");
+  const presetProducts = CategoryProducts[jobcategory] || [];
+  // Selected products that aren't presets of this category (added by hand, or saved earlier)
+  const customProducts = selectedProducts.filter((p) => p && !presetProducts.includes(p));
+  // With no presets to pick from, the add box is always open
+  const isAddingProduct = showAddProduct || presetProducts.length === 0;
+
+  const addProduct = () => {
+    const name = newProduct.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    setProductTouched(true);
+    // Same product typed again (any case) → select the existing one instead of adding a copy
+    const existing = [...presetProducts, ...selectedProducts].find((p) => p.toLowerCase() === name.toLowerCase());
+    const value = existing || name;
+    setSelectedProducts((prev) => (prev.includes(value) ? prev : [...prev.filter(Boolean), value]));
+    setNewProduct("");
+    if (presetProducts.length > 0) setShowAddProduct(false);
+  };
+
+  const removeProduct = (p) => {
+    setProductTouched(true);
+    setSelectedProducts((prev) => prev.filter((x) => x !== p));
+  };
+
   // ── Sector change → reset category (and its products) to the sector's first ─
   const handleSectorChange = (e) => {
     const value = e.target.value;
@@ -330,6 +372,8 @@ const AddJob = () => {
     // Reset selected products to first item of new category
     const products = CategoryProducts[value] || [];
     setSelectedProducts(products.length > 0 ? [products[0]] : []);
+    setShowAddProduct(false);
+    setNewProduct("");
     if (value === "Other") {
       setShowOtherCategory(true);
     } else {
@@ -364,10 +408,12 @@ const AddJob = () => {
       if (jobchannel === "Other" && !otherChannel.trim()) { toast.error("Please specify the channel"); setFormStep(2); return; }
       if (jobsector === "Other" && !otherSector.trim()) { toast.error("Please specify the sector"); setFormStep(2); return; }
       if (jobcategory === "Other" && !otherCategory.trim()) { toast.error("Please specify the category"); setFormStep(2); return; }
-      if (selectedProducts.length === 0) { toast.error("Please select at least one product"); setFormStep(2); return; }
+      if (selectedProducts.filter(Boolean).length === 0) { toast.error("Please select at least one product"); setFormStep(2); return; }
 
       const textContent = quillRef.current ? quillRef.current.getText().trim() : "";
       if (!textContent) { toast.error("Job description is required"); setFormStep(2); return; }
+      const ageError = validateAge();
+      if (ageError) { toast.error(ageError); setFormStep(2); return; }
 
       const finalChannel = jobchannel === "Other" ? otherChannel.trim() : jobchannel;
       const finalCategory = jobcategory === "Other" ? otherCategory.trim() : jobcategory;
@@ -377,7 +423,7 @@ const AddJob = () => {
         designation: designation.trim(), // ← also save as designation
         description,
         location: locations.join(", "),
-        product: selectedProducts,       // ← send as array, not joined string
+        product: selectedProducts.filter(Boolean), // ← send as array, not joined string
         level,
         jobchannel: finalChannel,
         jobcategory: finalCategory,
@@ -385,6 +431,9 @@ const AddJob = () => {
         salary: salaryNum,
         sector: jobsector === "Other" ? otherSector.trim() : jobsector,
         department: department.trim(),
+        ageMin: ageMin ? Number(ageMin) : null,
+        ageMax: ageMax ? Number(ageMax) : null,
+        gender,
       };
       const headers = { headers: { token: companyToken, "Content-Type": "application/json" } };
 
@@ -420,6 +469,9 @@ const AddJob = () => {
       setShowOtherCategory(false);
       setOtherCategory("");
       setDepartment("");
+      setAgeMin("");
+      setAgeMax("");
+      setGender("Any");
       if (quillRef.current) quillRef.current.root.innerHTML = "";
       setFormStep(1);
     } else {
@@ -440,9 +492,25 @@ const AddJob = () => {
     if (jobchannel === "Other" && !otherChannel.trim()) { toast.error("Please specify the channel"); return; }
     if (jobsector === "Other" && !otherSector.trim()) { toast.error("Please specify the sector"); return; }
     if (jobcategory === "Other" && !otherCategory.trim()) { toast.error("Please specify the category"); return; }
-    if (selectedProducts.length === 0) { toast.error("Please select at least one product"); return; }
+    if (newProduct.trim()) { toast.error(`Click "Add" to add "${newProduct.trim()}" as a product, or clear the box`); return; }
+    if (selectedProducts.filter(Boolean).length === 0) { toast.error("Please select at least one product"); return; }
+    const ageError = validateAge();
+    if (ageError) { toast.error(ageError); return; }
     setFormStep(3);
   };
+
+  // Age is optional; either end may be left empty
+  function validateAge() {
+    const min = ageMin ? Number(ageMin) : null;
+    const max = ageMax ? Number(ageMax) : null;
+    for (const n of [min, max]) {
+      if (n !== null && (!Number.isInteger(n) || n < AGE_LIMITS.min || n > AGE_LIMITS.max)) {
+        return `Age must be a whole number between ${AGE_LIMITS.min} and ${AGE_LIMITS.max}`;
+      }
+    }
+    if (min !== null && max !== null && min > max) return "Minimum age cannot be more than maximum age";
+    return "";
+  }
 
   // ── Quill init ────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -667,14 +735,14 @@ const AddJob = () => {
                     onChange={handleSectorChange}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none bg-white transition-all duration-200"
                   >
-                    {[...JobSectors, "Other"].map((s) => (
-                      <option key={s} value={s}>{s}</option>
+                    {[...JobSectors, OTHER].map((s) => (
+                      <option key={s} value={s}>{optionLabel(s)}</option>
                     ))}
                   </select>
                   {jobsector === "Other" && (
                     <input
                       type="text"
-                      placeholder="Specify sector"
+                      placeholder="Add sector"
                       value={otherSector}
                       onChange={(e) => setOtherSector(e.target.value)}
                       className="w-full mt-2 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none transition-all duration-200"
@@ -690,14 +758,14 @@ const AddJob = () => {
                     onChange={handleCategoryChange}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none bg-white transition-all duration-200"
                   >
-                    {[...categoriesFor(jobsector), "Other"].map((cat) => (
-                      <option key={cat} value={cat}>{cat}</option>
+                    {[...categoriesFor(jobsector), OTHER].map((cat) => (
+                      <option key={cat} value={cat}>{optionLabel(cat)}</option>
                     ))}
                   </select>
                   {showOtherCategory && (
                     <input
                       type="text"
-                      placeholder="Specify category"
+                      placeholder="Add category"
                       value={otherCategory}
                       onChange={(e) => setOtherCategory(e.target.value)}
                       className="w-full mt-2 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none transition-all duration-200"
@@ -711,41 +779,98 @@ const AddJob = () => {
                     Product <span className="text-red-500">*</span>
                     <span className="ml-1 text-xs text-gray-400">(select all that apply)</span>
                   </label>
-                  {(CategoryProducts[jobcategory] || []).length > 0 ? (
-                    <div className="flex flex-wrap gap-3">
-                      {(CategoryProducts[jobcategory] || []).map((p, i) => (
-                        <label
-                          key={i}
-                          className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border cursor-pointer text-sm font-medium transition-all duration-200 select-none ${
-                            selectedProducts.includes(p)
-                              ? "bg-red-600 border-red-600 text-white"
-                              : "bg-white border-gray-300 text-gray-700 hover:border-red-400"
-                          }`}
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* Preset products for the category — click to select / unselect */}
+                    {presetProducts.map((p) => (
+                      <label
+                        key={p}
+                        className={`inline-flex items-center gap-2 px-4 py-2 rounded-full border cursor-pointer text-sm font-medium transition-all duration-200 select-none ${
+                          selectedProducts.includes(p)
+                            ? "bg-red-600 border-red-600 text-white"
+                            : "bg-white border-gray-300 text-gray-700 hover:border-red-400"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          className="hidden"
+                          checked={selectedProducts.includes(p)}
+                          onChange={() => handleProductToggle(p)}
+                        />
+                        {selectedProducts.includes(p) && (
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                          </svg>
+                        )}
+                        {p}
+                      </label>
+                    ))}
+
+                    {/* Products the recruiter added — click ✕ to remove */}
+                    {customProducts.map((p) => (
+                      <span
+                        key={p}
+                        className="inline-flex items-center gap-2 pl-4 pr-2 py-2 rounded-full border bg-red-600 border-red-600 text-white text-sm font-medium"
+                      >
+                        {p}
+                        <button
+                          type="button"
+                          onClick={() => removeProduct(p)}
+                          aria-label={`Remove ${p}`}
+                          className="w-5 h-5 inline-flex items-center justify-center rounded-full hover:bg-white/20"
                         >
-                          <input
-                            type="checkbox"
-                            className="hidden"
-                            checked={selectedProducts.includes(p)}
-                            onChange={() => handleProductToggle(p)}
-                          />
-                          {selectedProducts.includes(p) && (
-                            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
-                            </svg>
-                          )}
-                          {p}
-                        </label>
-                      ))}
-                    </div>
-                  ) : (
-                    <input
-                      type="text"
-                      placeholder="Specify product"
-                      value={selectedProducts[0] || ""}
-                      onChange={(e) => { setProductTouched(true); setSelectedProducts([e.target.value]); }}
-                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none transition-all duration-200"
-                    />
-                  )}
+                          <svg className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
+                          </svg>
+                        </button>
+                      </span>
+                    ))}
+
+                    {/* Add a product of your own */}
+                    {isAddingProduct ? (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          autoFocus={presetProducts.length > 0}
+                          placeholder="Product name"
+                          value={newProduct}
+                          onChange={(e) => setNewProduct(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") { e.preventDefault(); addProduct(); }
+                            if (e.key === "Escape" && presetProducts.length > 0) { setShowAddProduct(false); setNewProduct(""); }
+                          }}
+                          className="w-48 px-4 py-2 border border-gray-300 rounded-full text-sm focus:ring-2 focus:ring-red-500 outline-none transition-all duration-200"
+                        />
+                        <button
+                          type="button"
+                          onClick={addProduct}
+                          disabled={!newProduct.trim()}
+                          className="px-4 py-2 rounded-full bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200"
+                        >
+                          Add
+                        </button>
+                        {presetProducts.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => { setShowAddProduct(false); setNewProduct(""); }}
+                            className="px-3 py-2 rounded-full text-sm text-gray-500 hover:text-gray-800"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setShowAddProduct(true)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-dashed border-red-400 text-red-600 text-sm font-medium hover:bg-red-50 transition-all duration-200"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={3} viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
+                        </svg>
+                        Add
+                      </button>
+                    )}
+                  </div>
                   {selectedProducts.length > 0 && (
                     <p className="mt-1 text-xs text-gray-500">
                       Selected: {selectedProducts.join(", ")}
@@ -777,13 +902,13 @@ const AddJob = () => {
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none bg-white transition-all duration-200"
                   >
                     {JobChannels.map((ch, i) => (
-                      <option key={i} value={ch}>{ch}</option>
+                      <option key={i} value={ch}>{optionLabel(ch)}</option>
                     ))}
                   </select>
                   {showOtherChannel && (
                     <input
                       type="text"
-                      placeholder="Specify channel"
+                      placeholder="Add channel"
                       value={otherChannel}
                       onChange={(e) => setOtherChannel(e.target.value)}
                       className="w-full mt-2 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none transition-all duration-200"
@@ -816,6 +941,53 @@ const AddJob = () => {
                     onChange={(e) => setDepartment(e.target.value)}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none transition-all duration-200"
                   />
+                </div>
+
+                {/* Age (optional range) */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Age <span className="ml-1 text-xs text-gray-400">(optional)</span>
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={AGE_LIMITS.min}
+                      max={AGE_LIMITS.max}
+                      placeholder="From"
+                      aria-label="Minimum age"
+                      value={ageMin}
+                      onChange={(e) => setAgeMin(e.target.value)}
+                      className="w-full min-w-0 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none transition-all duration-200"
+                    />
+                    <span className="text-gray-400 text-sm">to</span>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={AGE_LIMITS.min}
+                      max={AGE_LIMITS.max}
+                      placeholder="To"
+                      aria-label="Maximum age"
+                      value={ageMax}
+                      onChange={(e) => setAgeMax(e.target.value)}
+                      className="w-full min-w-0 px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none transition-all duration-200"
+                    />
+                  </div>
+                  <p className="mt-1 text-xs text-gray-500">Years. Leave empty if there is no age limit.</p>
+                </div>
+
+                {/* Gender */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Gender</label>
+                  <select
+                    value={gender}
+                    onChange={(e) => setGender(e.target.value)}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 outline-none bg-white transition-all duration-200"
+                  >
+                    {GENDER_OPTIONS.map((g) => (
+                      <option key={g} value={g}>{g}</option>
+                    ))}
+                  </select>
                 </div>
 
               </div>
@@ -861,6 +1033,12 @@ const AddJob = () => {
                     <span className="px-3 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800">{level}</span>
                     <span className="px-3 py-1 rounded-full text-xs font-medium bg-violet-100 text-violet-800">{getDisplayChannel()}</span>
                     <span className="px-3 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">{noticeperiod}</span>
+                    {formatAgeRange(ageMin, ageMax) && (
+                      <span className="px-3 py-1 rounded-full text-xs font-medium bg-sky-100 text-sky-800">Age {formatAgeRange(ageMin, ageMax)}</span>
+                    )}
+                    {gender !== "Any" && (
+                      <span className="px-3 py-1 rounded-full text-xs font-medium bg-rose-100 text-rose-800">{gender}</span>
+                    )}
                   </div>
                 </div>
                 <div className="text-right">

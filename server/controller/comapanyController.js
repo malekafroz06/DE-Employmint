@@ -16,6 +16,7 @@ import SubUser from "../models/SubUser.js";
 import Resume from "../models/Resume.js";
 import User from "../models/User.js";
 import { freshJobFilter, JOB_MAX_AGE_MS } from "../utils/jobExpiry.js";
+import { parseJobRequirements } from "../utils/jobRequirements.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -594,11 +595,17 @@ export const postJob = async (req, res) => {
 
     const companyId = req.company._id;
 
+    const requirements = parseJobRequirements(req.body);
+    if (requirements.error) return res.json({ success: false, message: requirements.error });
+
     const productArray = typeof product === 'string'
       ? product.split(',').map(p => p.trim()).filter(Boolean)
       : Array.isArray(product) ? product : product ? [product] : [];
 
     const newJob = new Job({
+      ageMin: requirements.ageMin,
+      ageMax: requirements.ageMax,
+      gender: requirements.gender,
       title,
       designation: designation || "",
       description,
@@ -668,6 +675,12 @@ export const updateJob = async (req, res) => {
     if (!job) {
       return res.status(404).json({ success: false, message: 'Job not found' });
     }
+
+    const requirements = parseJobRequirements(req.body);
+    if (requirements.error) return res.json({ success: false, message: requirements.error });
+    job.ageMin = requirements.ageMin;
+    job.ageMax = requirements.ageMax;
+    job.gender = requirements.gender;
 
     const productArray = typeof product === 'string'
       ? product.split(',').map(p => p.trim()).filter(Boolean)

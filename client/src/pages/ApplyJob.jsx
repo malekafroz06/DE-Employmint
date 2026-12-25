@@ -457,6 +457,20 @@ const ApplyJob = () => {
                         <FiBriefcase className="mr-2" />
                         {jobData?.jobchannel}
                       </div>
+                      {(jobData?.ageMin || jobData?.ageMax) && (
+                        <div className="flex items-center text-red-100">
+                          <FiUser className="mr-2" />
+                          Age {jobData.ageMin && jobData.ageMax
+                            ? `${jobData.ageMin}–${jobData.ageMax} yrs`
+                            : jobData.ageMin ? `${jobData.ageMin}+ yrs` : `up to ${jobData.ageMax} yrs`}
+                        </div>
+                      )}
+                      {jobData?.gender && jobData.gender !== "Any" && (
+                        <div className="flex items-center text-red-100">
+                          <FiUser className="mr-2" />
+                          {jobData.gender} candidates
+                        </div>
+                      )}
                       <div className="flex items-center text-red-100">
                         <TbCurrencyRupee className="mr-2" />
                         {jobData?.salary ? kConvert.convertTo(jobData.salary) : "Competitive"}

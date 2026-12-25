@@ -67,6 +67,12 @@ const skillCategoryOptions = ["Sales", "Product Knowledge", "Communication", "Le
 const proficiencyLevelOptions = ["Beginner", "Intermediate", "Advanced", "Expert"];
 const hiringStatusOptions = ["Active", "Passive"];
 
+// Starting values for Professional Details fields the candidate hasn't filled in yet
+const DEFAULT_NOTICE_PERIOD = "30 days";
+const DEFAULT_AVAILABILITY = "30 days";
+const DEFAULT_JOB_CHANGE_STATUS = "Open to Offers";
+const DEFAULT_HIRING_STATUS = "Active";
+
 const TABS = [
   { key: "info", label: "Candidate Information", icon: FiUser },
   { key: "personal", label: "Personal Information", icon: FiInfo },
@@ -93,6 +99,45 @@ const Field = ({ label, children }) => (
 
 const inputCls = "w-full px-4 py-3 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-all";
 
+// "+ Add" choice at the bottom of the Sector / Category dropdowns
+const ADD_OPTION = "__add__";
+
+// Small "type a name → Add" box used for Sector, Category and Product
+const AddInline = ({ placeholder, onAdd, onCancel }) => {
+  const [text, setText] = useState("");
+  const submit = () => {
+    const v = text.trim().replace(/\s+/g, " ");
+    if (v) onAdd(v);
+  };
+  return (
+    <div className="flex items-center gap-2 mt-2 w-full">
+      <input
+        type="text"
+        autoFocus
+        placeholder={placeholder}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") { e.preventDefault(); submit(); }
+          if (e.key === "Escape") { e.preventDefault(); onCancel(); }
+        }}
+        className="flex-1 min-w-0 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none"
+      />
+      <button
+        type="button"
+        onClick={submit}
+        disabled={!text.trim()}
+        className="px-3 py-2 text-sm font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-40 disabled:cursor-not-allowed"
+      >
+        Add
+      </button>
+      <button type="button" onClick={onCancel} className="px-2 py-2 text-sm text-gray-500 hover:text-gray-800">
+        Cancel
+      </button>
+    </div>
+  );
+};
+
 // mode="recruiter" (default): a recruiter editing an uploaded resume, via /api/bulk-upload.
 // mode="candidate": a candidate editing their own profile, via /api/users/profile with
 // their login token (getAuthHeaders). Same tabs and fields; recruiter-only bits hidden.
@@ -118,6 +163,9 @@ const CandidateDetailsModal = ({ candidate, backendUrl, companyToken, onClose, o
     preferredLocation: profile.personal?.preferredLocation || "",
   });
 
+  // Which "+ Add" box is open in Professional Details: "sector" | "category" | "product" | null
+  const [addingField, setAddingField] = useState(null);
+
   const [professional, setProfessional] = useState({
     sector: profile.professional?.sector || (candidate.sector !== "N/A" ? candidate.sector : "") || "",
     category: profile.professional?.category || (candidate.category !== "N/A" ? candidate.category : "") || "",
@@ -130,10 +178,11 @@ const CandidateDetailsModal = ({ candidate, backendUrl, companyToken, onClose, o
     expectedCTC: profile.professional?.expectedCTC || (candidate.expectedCTC !== "N/A" ? candidate.expectedCTC : "") || "",
     totalExperience: profile.professional?.totalExperience || (candidate.totalExperience !== "N/A" ? candidate.totalExperience : "") || "",
     roleExperience: profile.professional?.roleExperience || "",
-    noticePeriod: profile.professional?.noticePeriod || (candidate.noticePeriod !== "N/A" ? candidate.noticePeriod : "") || "",
-    availability: profile.professional?.availability || "",
-    jobChangeStatus: profile.professional?.jobChangeStatus || (candidate.jobChangeStatus !== "N/A" ? candidate.jobChangeStatus : "") || "",
-    hiringStatus: profile.professional?.hiringStatus || "",
+    // Empty fields start with the usual answer (saved values are kept as they are)
+    noticePeriod: profile.professional?.noticePeriod || (candidate.noticePeriod !== "N/A" ? candidate.noticePeriod : "") || DEFAULT_NOTICE_PERIOD,
+    availability: profile.professional?.availability || DEFAULT_AVAILABILITY,
+    jobChangeStatus: profile.professional?.jobChangeStatus || (candidate.jobChangeStatus !== "N/A" ? candidate.jobChangeStatus : "") || DEFAULT_JOB_CHANGE_STATUS,
+    hiringStatus: profile.professional?.hiringStatus || DEFAULT_HIRING_STATUS,
   });
 
   const [skills, setSkills] = useState(Array.isArray(profile.skills) ? profile.skills : []);
@@ -590,22 +639,54 @@ const CandidateDetailsModal = ({ candidate, backendUrl, companyToken, onClose, o
                     <select
                       className={inputCls}
                       value={professional.sector}
-                      onChange={(e) => setProfessional((p) => ({ ...p, sector: e.target.value, category: "", product: "" }))}
+                      onChange={(e) => {
+                        if (e.target.value === ADD_OPTION) { setAddingField("sector"); return; }
+                        setAddingField(null);
+                        setProfessional((p) => ({ ...p, sector: e.target.value, category: "", product: "" }));
+                      }}
                     >
                       <option value="">Select Sector</option>
                       {withCurrent(sectorOptions, professional.sector).map((s) => <option key={s} value={s}>{s}</option>)}
+                      <option value={ADD_OPTION}>+ Add</option>
                     </select>
+                    {addingField === "sector" && (
+                      <AddInline
+                        placeholder="New sector"
+                        onCancel={() => setAddingField(null)}
+                        onAdd={(v) => {
+                          const existing = sectorOptions.find((s) => s.toLowerCase() === v.toLowerCase());
+                          setProfessional((p) => ({ ...p, sector: existing || v, category: "", product: "" }));
+                          setAddingField(null);
+                        }}
+                      />
+                    )}
                   </Field>
                   <Field label="Category">
                     <select
                       className={inputCls}
                       value={professional.category}
                       disabled={!professional.sector}
-                      onChange={(e) => setProfessional((p) => ({ ...p, category: e.target.value, product: "" }))}
+                      onChange={(e) => {
+                        if (e.target.value === ADD_OPTION) { setAddingField("category"); return; }
+                        setAddingField(null);
+                        setProfessional((p) => ({ ...p, category: e.target.value, product: "" }));
+                      }}
                     >
                       <option value="">{professional.sector ? "Select Category" : "Select a sector first"}</option>
                       {withCurrent(SectorCategories[professional.sector] || [], professional.category).map((c) => <option key={c} value={c}>{c}</option>)}
+                      {professional.sector && <option value={ADD_OPTION}>+ Add</option>}
                     </select>
+                    {addingField === "category" && (
+                      <AddInline
+                        placeholder="New category"
+                        onCancel={() => setAddingField(null)}
+                        onAdd={(v) => {
+                          const existing = (SectorCategories[professional.sector] || []).find((c) => c.toLowerCase() === v.toLowerCase());
+                          setProfessional((p) => ({ ...p, category: existing || v, product: "" }));
+                          setAddingField(null);
+                        }}
+                      />
+                    )}
                   </Field>
                   <Field label="Product (select one or more)">
                     {!professional.category ? (
@@ -618,23 +699,45 @@ const CandidateDetailsModal = ({ candidate, backendUrl, companyToken, onClose, o
                         const next = selected.includes(pr) ? selected.filter((x) => x !== pr) : [...selected, pr];
                         setProfessional((p) => ({ ...p, product: next.join(", ") }));
                       };
+                      const addProduct = (v) => {
+                        // Same product typed again (any case) → select the existing one, no copy
+                        const existing = options.find((o) => o.toLowerCase() === v.toLowerCase()) || v;
+                        if (!selected.includes(existing)) {
+                          setProfessional((p) => ({ ...p, product: [...splitProducts(p.product), existing].join(", ") }));
+                        }
+                        setAddingField(null);
+                      };
                       return (
-                        <div className="flex flex-wrap gap-2 p-2 border border-gray-300 rounded-lg min-h-[46px]">
-                          {options.map((pr) => {
-                            const on = selected.includes(pr);
-                            return (
+                        <div className="p-2 border border-gray-300 rounded-lg min-h-[46px]">
+                          <div className="flex flex-wrap gap-2">
+                            {options.map((pr) => {
+                              const on = selected.includes(pr);
+                              return (
+                                <button
+                                  key={pr}
+                                  type="button"
+                                  onClick={() => toggle(pr)}
+                                  className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
+                                    on ? "bg-red-600 border-red-600 text-white" : "bg-white border-gray-300 text-gray-700 hover:border-red-400 hover:text-red-600"
+                                  }`}
+                                >
+                                  {on && <FiCheck size={12} />}{pr}
+                                </button>
+                              );
+                            })}
+                            {addingField !== "product" && (
                               <button
-                                key={pr}
                                 type="button"
-                                onClick={() => toggle(pr)}
-                                className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border transition-colors ${
-                                  on ? "bg-red-600 border-red-600 text-white" : "bg-white border-gray-300 text-gray-700 hover:border-red-400 hover:text-red-600"
-                                }`}
+                                onClick={() => setAddingField("product")}
+                                className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-medium border border-dashed border-red-400 text-red-600 hover:bg-red-50 transition-colors"
                               >
-                                {on && <FiCheck size={12} />}{pr}
+                                <FiPlus size={12} /> Add
                               </button>
-                            );
-                          })}
+                            )}
+                          </div>
+                          {addingField === "product" && (
+                            <AddInline placeholder="New product" onCancel={() => setAddingField(null)} onAdd={addProduct} />
+                          )}
                         </div>
                       );
                     })()}

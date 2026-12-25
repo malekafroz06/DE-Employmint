@@ -317,7 +317,10 @@ const BulkUpload = () => {
       console.error("Upload error:", error);
       console.error("Error response:", error.response?.data);
       
-      const errorMessage = error.response?.data?.message || error.message || "Failed to upload files. Please try again.";
+      // 413 comes from the web server (nginx) in front of the backend, as an HTML page
+      const errorMessage = error.response?.status === 413
+        ? "These files are too large to upload together. Try fewer files at a time, or contact support if a single file under 15 MB fails."
+        : error.response?.data?.message || error.message || "Failed to upload files. Please try again.";
       toast.error(errorMessage);
     } finally {
       setIsUploading(false);

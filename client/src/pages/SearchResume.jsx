@@ -1061,20 +1061,13 @@ const SearchResume = () => {
                   >
                     Previous
                   </button>
-                  {Array.from({ length: totalPages }, (_, i) => i + 1).map(page => (
-                    <button
-                      key={page}
-                      onClick={() => setCurrentPage(page)}
-                      className="w-9 h-9 rounded-lg text-sm font-medium transition-colors"
-                      style={
-                        page === safePage
-                          ? { backgroundColor: '#FF0000', color: '#fff' }
-                          : { color: '#020330', border: '1px solid #e5e7eb' }
-                      }
-                    >
-                      {page}
-                    </button>
-                  ))}
+                  {/* Current range only: "1 to 10", then "11 to 20" on the next page */}
+                  <span
+                    className="px-4 py-1.5 rounded-lg text-sm font-semibold tabular-nums"
+                    style={{ backgroundColor: '#FF0000', color: '#fff' }}
+                  >
+                    {pageStart + 1} to {Math.min(pageStart + RESULTS_PER_PAGE, filteredData.length)}
+                  </span>
                   <button
                     onClick={() => setCurrentPage(Math.min(totalPages, safePage + 1))}
                     disabled={safePage === totalPages}

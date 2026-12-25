@@ -76,19 +76,32 @@ const JobCard = ({ job }) => {
     return html ? html.replace(/<[^>]*>?/gm, "") : "No description provided";
   };
 
+  // 300000 → "3", 652221 → "6.52" (lakhs, up to 2 decimals, no trailing zeros)
+  const toLakhs = (amount) => {
+    const lakhs = Number(amount) / 100000;
+    return String(Math.round(lakhs * 100) / 100);
+  };
+
+  // Annual CTC shown in LPA: 300000 → "3 LPA", 652221 → "6.52 LPA"
   const formatSalary = (salary) => {
     if (!salary) return "Salary not disclosed";
-    if (typeof salary === "string") return salary;
-    if (salary.min && salary.max)
-      return `₹${salary.min.toLocaleString()} - ₹${salary.max.toLocaleString()}`;
-    if (typeof salary === "number") {
-      return `₹${salary.toLocaleString()}`;
+    if (typeof salary === "string") {
+      const n = Number(salary.replace(/[₹,\s]/g, ""));
+      return n > 0 ? `${toLakhs(n)} LPA` : salary;
     }
-    if (salary.amount) {
-      return `₹${salary.amount.toLocaleString()}`;
-    }
+    if (salary.min && salary.max) return `${toLakhs(salary.min)} - ${toLakhs(salary.max)} LPA`;
+    if (typeof salary === "number") return salary > 0 ? `${toLakhs(salary)} LPA` : "Salary not disclosed";
+    if (salary.amount) return `${toLakhs(salary.amount)} LPA`;
     return "Salary not disclosed";
   };
+
+  // Optional candidate requirements set on Post New Job
+  const ageRange = job.ageMin && job.ageMax
+    ? `${job.ageMin}–${job.ageMax} yrs`
+    : job.ageMin ? `${job.ageMin}+ yrs`
+    : job.ageMax ? `Up to ${job.ageMax} yrs`
+    : "";
+  const genderLabel = job.gender && job.gender !== "Any" ? job.gender : "";
 
   // ✅ Get product tags — handles both new (array) and old (designation string) jobs
   const getProductTags = () => {
@@ -120,6 +133,8 @@ const JobCard = ({ job }) => {
       productTags.length > 0 && `📦 Product: ${productTags.join(", ")}`,
       job.jobchannel && `🔗 Channel: ${job.jobchannel}`,
       job.noticeperiod && `⏳ Notice Period: ${noticePeriodMap[job.noticeperiod] || job.noticeperiod}`,
+      ageRange && `🎂 Age: ${ageRange}`,
+      genderLabel && `👤 Gender: ${genderLabel}`,
       description && description !== "No description provided" && "",
       description && description !== "No description provided" &&
         `📝 ${description.length > 400 ? `${description.slice(0, 400)}…` : description}`,
@@ -177,23 +192,23 @@ const JobCard = ({ job }) => {
       <motion.div
         whileHover={{ scale: 1.01 }}
         transition={{ type: "spring", stiffness: 300 }}
-        className="relative group bg-white border border-gray-200 rounded-lg hover:border-gray-300 shadow-md hover:shadow-lg transition-all duration-300 p-6 flex flex-col h-full"
+        className="relative group bg-white border border-gray-200 rounded-xl hover:border-gray-300 shadow-md hover:shadow-lg transition-all duration-300 p-7 flex flex-col h-full min-h-[340px]"
       >
         {/* Header */}
-        <div className="flex justify-between items-start mb-4">
+        <div className="flex justify-between items-start mb-5">
           <div className="flex-1 min-w-0">
             <div className="flex justify-between items-start gap-3">
               <div className="min-w-0">
-                <h3 className="text-lg font-semibold text-gray-900 mb-1 line-clamp-2">
+                <h3 className="text-xl font-semibold text-gray-900 mb-1.5 line-clamp-2">
                   {job.title || "Job Title"}
                 </h3>
-                <p className="text-sm text-gray-800 truncate">
+                <p className="text-[15px] text-gray-800 truncate">
                   {job.companyId?.name || "Company"} - {job.location || "Remote"}
                 </p>
               </div>
               <div className="flex flex-col items-end gap-1 flex-shrink-0">
                 <div
-                  className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-bold shadow-sm flex-shrink-0 overflow-hidden relative"
+                  className="w-12 h-12 rounded-full flex items-center justify-center text-white text-base font-bold shadow-sm flex-shrink-0 overflow-hidden relative"
                   style={{ backgroundColor: "#ff6666" }}
                 >
                   <span>{getCompanyInitials(job.companyId?.name)}</span>
@@ -207,7 +222,7 @@ const JobCard = ({ job }) => {
                   )}
                 </div>
                 {postedAgo && (
-                  <span className="text-[11px] text-gray-500 whitespace-nowrap">{postedAgo}</span>
+                  <span className="text-xs text-gray-500 whitespace-nowrap">{postedAgo}</span>
                 )}
               </div>
             </div>
@@ -215,30 +230,37 @@ const JobCard = ({ job }) => {
         </div>
 
         {/* Tags Row */}
-        <div className="flex flex-wrap gap-2 mb-4 text-xs min-h-[52px] content-start">
-          <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded font-medium shadow-sm">
+        <div className="flex flex-wrap gap-2 mb-4 text-sm min-h-[60px] content-start">
+          <span className="px-2.5 py-1 bg-gray-100 text-gray-700 rounded-md font-medium shadow-sm">
             {levelMap[job.level] || job.level || "Fresher"}
           </span>
-          <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded font-medium shadow-sm">
-            {job.type || "Full-Time"}
-          </span>
           {job.salary && (
-            <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded font-medium shadow-sm">
+            <span className="px-2.5 py-1 bg-gray-100 text-gray-700 rounded-md font-medium shadow-sm">
               {formatSalary(job.salary)}
             </span>
           )}
+          {ageRange && (
+            <span className="px-2.5 py-1 bg-gray-100 text-gray-700 rounded-md font-medium shadow-sm">
+              Age {ageRange}
+            </span>
+          )}
+          {genderLabel && (
+            <span className="px-2.5 py-1 bg-gray-100 text-gray-700 rounded-md font-medium shadow-sm">
+              {genderLabel}
+            </span>
+          )}
           {job.noticeperiod && job.noticeperiod.toString().trim() !== "" && (
-            <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded font-medium shadow-sm">
+            <span className="px-2.5 py-1 bg-gray-100 text-gray-700 rounded-md font-medium shadow-sm">
               {noticePeriodMap[job.noticeperiod] || job.noticeperiod}
             </span>
           )}
           {job.jobchannel && job.jobchannel.toString().trim() !== "" && (
-            <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded font-medium shadow-sm">
+            <span className="px-2.5 py-1 bg-gray-100 text-gray-700 rounded-md font-medium shadow-sm">
               {job.jobchannel}
             </span>
           )}
           {job.jobcategory && job.jobcategory.toString().trim() !== "" && (
-            <span className="px-2 py-1 bg-gray-100 text-gray-700 rounded font-medium shadow-sm">
+            <span className="px-2.5 py-1 bg-gray-100 text-gray-700 rounded-md font-medium shadow-sm">
               {job.jobcategory}
             </span>
           )}
@@ -247,7 +269,7 @@ const JobCard = ({ job }) => {
           {productTags.map((p, i) => (
             <span
               key={i}
-              className="px-2 py-1 bg-red-50 text-red-600 rounded font-medium shadow-sm"
+              className="px-2.5 py-1 bg-red-50 text-red-600 rounded-md font-medium shadow-sm"
             >
               {p}
             </span>
@@ -266,7 +288,7 @@ const JobCard = ({ job }) => {
                 navigate(`/apply-job/${job._id}`);
                 window.scrollTo(0, 0);
               }}
-              className="px-4 py-2 text-sm font-medium border border-red-500 text-red-500 rounded transition hover:bg-red-50"
+              className="px-5 py-2.5 text-sm font-medium border border-red-500 text-red-500 rounded-md transition hover:bg-red-50"
             >
               Description
             </button>
@@ -276,7 +298,7 @@ const JobCard = ({ job }) => {
                 navigate(`/apply-job/${job._id}`);
                 window.scrollTo(0, 0);
               }}
-              className="px-4 py-2 text-sm font-medium text-white rounded transition-colors duration-200 shadow-md hover:shadow-lg"
+              className="px-5 py-2.5 text-sm font-medium text-white rounded-md transition-colors duration-200 shadow-md hover:shadow-lg"
               style={{ backgroundColor: "#ff0000" }}
             >
               Apply Now
@@ -287,7 +309,7 @@ const JobCard = ({ job }) => {
           <div className="relative" ref={shareRef}>
             <button
               onClick={handleShareClick}
-              className="w-full flex items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded shadow-sm hover:bg-gray-200 transition"
+              className="w-full flex items-center justify-center gap-2 px-3 py-2.5 text-sm font-medium text-gray-700 bg-gray-100 rounded-md shadow-sm hover:bg-gray-200 transition"
             >
               <FiShare2 size={14} /> Copy Link to Social Media
             </button>

@@ -16,12 +16,11 @@ const Applications = () => {
   const { userData, setUserData, setUserToken } = useContext(AppContext);
   const [hasInitiallyOpened, setHasInitiallyOpened] = useState(false);
 
-  // Bare /applications: candidates without a resume start at Resume Parsing,
-  // everyone else at My Profile. Sub-pages are left alone.
+  // Bare /applications (e.g. after signing in from a join link) starts at
+  // Resume Parsing, the candidate's landing page. Sub-pages are left alone.
   useEffect(() => {
     if (!userData || location.pathname.replace(/\/+$/, "") !== "/applications") return;
-    const hasResume = typeof userData.resume === "string" && userData.resume.trim() !== "";
-    navigate(hasResume ? "/applications/my-profile" : "/applications/resume-parsing", { replace: true });
+    navigate("/applications/resume-parsing", { replace: true });
   }, [userData, location.pathname]);
 
   // Responsive handling - Always open sidebar on mobile when entering applications
