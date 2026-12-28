@@ -254,7 +254,13 @@ export default function EditPost() {
           <Field label="Job title / Designation" required className="md:col-span-2">
             <input className={inputCls} value={form.title} onChange={(e) => set('title')(e.target.value)} />
           </Field>
-          <Field label="Salary (₹)" required>
+          <Field
+            label="Salary (₹)"
+            required
+            hint={Number(form.salary) > 0
+              ? `= ${Math.round((Number(form.salary) / 100000) * 100) / 100} LPA (annual CTC)`
+              : 'Annual CTC in rupees, e.g. 300000 = 3 LPA'}
+          >
             <input
               type="number"
               min="1"

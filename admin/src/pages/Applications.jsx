@@ -74,7 +74,7 @@ export default function Applications() {
           <table className="w-full text-sm">
             <thead className="bg-slate-50 border-b border-slate-100">
               <tr>
-                <th className="text-left px-5 py-3 font-medium text-slate-600">Candidate ID</th>
+                <th className="text-left px-5 py-3 font-medium text-slate-600">Candidate</th>
                 <th className="text-left px-5 py-3 font-medium text-slate-600 hidden sm:table-cell">Job</th>
                 <th className="text-left px-5 py-3 font-medium text-slate-600 hidden md:table-cell">Company</th>
                 <th className="text-left px-5 py-3 font-medium text-slate-600">Status</th>
@@ -89,8 +89,28 @@ export default function Applications() {
                 <tr><td colSpan={6} className="text-center py-12 text-slate-400">No applications found</td></tr>
               ) : applications.map((a) => (
                 <tr key={a._id} className="hover:bg-slate-50 transition-colors">
-                  <td className="px-5 py-3.5 text-slate-500 font-mono text-xs truncate max-w-[120px]">{a.userId}</td>
-                  <td className="px-5 py-3.5 text-slate-700 hidden sm:table-cell truncate max-w-[150px]">{a.jobId?.title || '—'}</td>
+                  <td className="px-5 py-3.5">
+                    {a.candidate ? (
+                      <div className="flex items-center gap-2.5">
+                        {a.candidate.image ? (
+                          <img src={a.candidate.image} alt="" className="w-8 h-8 rounded-full object-cover flex-shrink-0" />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-brand-100 text-brand-600 flex items-center justify-center text-xs font-semibold flex-shrink-0">
+                            {(a.candidate.name || '?').charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <p className="font-medium text-slate-700 truncate max-w-[180px]" title={a.candidate.name}>{a.candidate.name || '—'}</p>
+                          {a.candidate.email && (
+                            <p className="text-xs text-slate-400 truncate max-w-[180px]" title={a.candidate.email}>{a.candidate.email}</p>
+                          )}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-slate-400 italic">Account deleted</span>
+                    )}
+                  </td>
+                  <td className="px-5 py-3.5 text-slate-700 hidden sm:table-cell truncate max-w-[150px]">{a.jobId?.title || a.jobTitle || '—'}</td>
                   <td className="px-5 py-3.5 hidden md:table-cell">
                     <div className="flex items-center gap-2">
                       {a.companyId?.image && <img src={a.companyId.image} className="w-5 h-5 rounded-full object-cover" alt="" />}

@@ -17,6 +17,7 @@ import Resume from "../models/Resume.js";
 import User from "../models/User.js";
 import { freshJobFilter, JOB_MAX_AGE_MS } from "../utils/jobExpiry.js";
 import { parseJobRequirements } from "../utils/jobRequirements.js";
+import { recordCompanyLogin } from "../utils/companyLogin.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
@@ -109,6 +110,7 @@ export const registerCompany = async (req, res, next) => {
       password: hashedPassword,
       phone: trimmedPhone,
       image: imageUrl,
+      lastLoginAt: new Date(),
     });
 
     console.log("✅ Company created:", company.name);
@@ -169,6 +171,7 @@ export const loginCompany = async (req, res) => {
     }
 
     console.log("✅ Login successful for:", company.name);
+    recordCompanyLogin(company._id);
 
     const token = jwt.sign({ id: company._id }, process.env.JWT_SECRET);
 
@@ -498,10 +501,11 @@ export const verifyResetCode = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(newPassword.trim(), salt);
     
-    // Update password and clear reset code
+    // Update password and clear reset code (this also signs them in)
     company.password = hashedPassword;
     company.resetCode = undefined;
     company.resetCodeExpiry = undefined;
+    company.lastLoginAt = new Date();
     await company.save();
 
     console.log("✅ Password reset successful for:", company.email);
@@ -1143,6 +1147,8 @@ export const googleAuth = async (req, res, next) => {
       console.log("✅ EXISTING USER LOGGED IN SUCCESSFULLY");
     }
     
+    recordCompanyLogin(company._id);
+
     // ✅ Generate JWT token (7 days expiry)
     const token = jwt.sign(
       { id: company._id },

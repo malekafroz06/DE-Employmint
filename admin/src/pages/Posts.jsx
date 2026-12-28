@@ -4,8 +4,14 @@ import axios from 'axios'
 import { toast } from 'react-toastify'
 import { useAdmin } from '../context/AdminContext'
 import { Search, Trash2, ChevronLeft, ChevronRight, Eye, EyeOff, Pencil, AlertTriangle } from 'lucide-react'
+import CompanyCell from '../components/CompanyCell'
 
-const formatSalary = (n) => (n ? `₹${Number(n).toLocaleString('en-IN')}` : '—')
+// Annual CTC in LPA, same as the main site's job cards: 300000 → "3 LPA", 652221 → "6.52 LPA"
+const formatSalary = (n) => {
+  const amount = Number(n)
+  if (!(amount > 0)) return '—'
+  return `${Math.round((amount / 100000) * 100) / 100} LPA`
+}
 const formatDate = (d) =>
   d ? new Date(d).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
 
@@ -94,7 +100,7 @@ export default function Posts() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
           <input
             className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:ring-2 focus:ring-red-500"
-            placeholder="Search by job title…"
+            placeholder="Search job title or company…"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           />
@@ -106,8 +112,8 @@ export default function Posts() {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 border-b border-gray-100">
               <tr className="text-left text-xs font-semibold text-gray-500 uppercase tracking-wide">
+                <th className="px-5 py-3">Company</th>
                 <th className="px-5 py-3">Post</th>
-                <th className="px-5 py-3 hidden sm:table-cell">Company</th>
                 <th className="px-5 py-3 hidden md:table-cell">Experience</th>
                 <th className="px-5 py-3 hidden lg:table-cell">Location</th>
                 <th className="px-5 py-3 hidden lg:table-cell">Salary</th>
@@ -122,18 +128,15 @@ export default function Posts() {
               ) : posts.length === 0 ? (
                 <tr><td colSpan={8} className="text-center py-12 text-gray-400">No posts found</td></tr>
               ) : posts.map((p) => (
-                <tr key={p._id} className="hover:bg-gray-50 transition-colors">
+                <tr key={p._id} className="hover:bg-gray-50 transition-colors align-top">
+                  <td className="px-5 py-3.5">
+                    <CompanyCell {...(p.companyId || {})} />
+                  </td>
                   <td className="px-5 py-3.5 max-w-[220px]">
                     <p className="font-medium text-gray-900 truncate" title={p.title}>{p.title}</p>
                     {p.jobcategory && p.jobcategory !== 'Not specified' && (
                       <p className="text-xs text-gray-500 truncate">{p.jobcategory}</p>
                     )}
-                  </td>
-                  <td className="px-5 py-3.5 text-gray-600 hidden sm:table-cell">
-                    <div className="flex items-center gap-2">
-                      {p.companyId?.image && <img src={p.companyId.image} className="w-6 h-6 rounded-full object-cover" alt="" />}
-                      <span className="truncate max-w-[140px]">{p.companyId?.name || '—'}</span>
-                    </div>
                   </td>
                   <td className="px-5 py-3.5 text-gray-600 hidden md:table-cell whitespace-nowrap">{p.level || '—'}</td>
                   <td className="px-5 py-3.5 text-gray-600 hidden lg:table-cell truncate max-w-[160px]" title={p.location}>{p.location || '—'}</td>

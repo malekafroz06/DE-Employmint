@@ -5,6 +5,7 @@ import Job from '../models/Job.js';
 import JobApplication from '../models/JobApplication.js';
 import SubUser from '../models/SubUser.js';
 import ContactInquiry from '../models/ContactInquiry.js';
+import EmployerProfile from '../models/EmployerProfile.js';
 import bcrypt from 'bcryptjs';
 import { parseJobRequirements } from '../utils/jobRequirements.js';
 import jwt from 'jsonwebtoken';
@@ -166,27 +167,82 @@ export const deleteUser = async (req, res) => {
 
 // ─── Companies ───────────────────────────────────────────────────────────────
 
+// Case-insensitive "contains" match for user-typed search text.
+const searchPattern = (text) => ({ $regex: text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' });
+
+// Ids of companies whose employer profile matches: contact person,
+// designation or location.
+const companyIdsByProfile = (pattern) =>
+  EmployerProfile.find({
+    $or: [
+      { contactPersonName: pattern },
+      { contactPersonDesignation: pattern },
+      { location: pattern },
+    ],
+  }).distinct('companyId');
+
+// companyId -> { contactPersonName, contactPersonDesignation, location }
+const loadEmployerContacts = async (companyIds) => {
+  const profiles = await EmployerProfile.find({ companyId: { $in: companyIds } })
+    .select('companyId contactPersonName contactPersonDesignation location')
+    .lean();
+  return new Map(profiles.map((p) => [String(p.companyId), {
+    contactPersonName: p.contactPersonName || '',
+    contactPersonDesignation: p.contactPersonDesignation || '',
+    location: p.location || '',
+  }]));
+};
+
+const EMPTY_CONTACT = { contactPersonName: '', contactPersonDesignation: '', location: '' };
+
 export const getCompanies = async (req, res) => {
   try {
     const page = parseInt(req.query.page) || 1;
     const limit = parseInt(req.query.limit) || 10;
     const search = req.query.search || '';
 
-    const query = search
-      ? {
-          $or: [
-            { name: { $regex: search, $options: 'i' } },
-            { email: { $regex: search, $options: 'i' } },
-          ],
-        }
-      : {};
+    let query = {};
+    if (search) {
+      const pattern = searchPattern(search);
+      query = {
+        $or: [
+          { name: pattern },
+          { email: pattern },
+          { _id: { $in: await companyIdsByProfile(pattern) } },
+        ],
+      };
+    }
 
     const total = await Company.countDocuments(query);
-    const companies = await Company.find(query)
+    const companyDocs = await Company.find(query)
       .sort({ createdAt: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
-      .select('name email phone image createdAt');
+      .select('name email phone image createdAt lastLoginAt')
+      .lean();
+
+    const companyIds = companyDocs.map((c) => c._id);
+    const countBy = (Model) =>
+      Model.aggregate([
+        { $match: { companyId: { $in: companyIds } } },
+        { $group: { _id: '$companyId', count: { $sum: 1 } } },
+      ]).then((rows) => new Map(rows.map((r) => [String(r._id), r.count])));
+
+    const [contacts, jobCounts, applicationCounts] = await Promise.all([
+      loadEmployerContacts(companyIds),
+      countBy(Job),
+      countBy(JobApplication),
+    ]);
+    const companies = companyDocs.map((c) => {
+      const id = String(c._id);
+      return {
+        ...c,
+        ...(contacts.get(id) || EMPTY_CONTACT),
+        jobCount: jobCounts.get(id) || 0,
+        applicationCount: applicationCounts.get(id) || 0,
+        lastLoginAt: c.lastLoginAt || null,
+      };
+    });
 
     res.json({
       success: true,
@@ -223,17 +279,38 @@ export const getJobs = async (req, res) => {
     const limit = parseInt(req.query.limit) || 10;
     const search = req.query.search || '';
 
-    const query = search
-      ? { title: { $regex: search, $options: 'i' } }
-      : {};
+    let query = {};
+    if (search) {
+      // Match the job title, or the employer: company name, contact person,
+      // designation or location.
+      const pattern = searchPattern(search);
+      const [byName, byProfile] = await Promise.all([
+        Company.find({ name: pattern }).distinct('_id'),
+        companyIdsByProfile(pattern),
+      ]);
+      query = {
+        $or: [
+          { title: pattern },
+          { companyId: { $in: [...byName, ...byProfile] } },
+        ],
+      };
+    }
 
     const total = await Job.countDocuments(query);
-    const jobs = await Job.find(query)
+    const jobDocs = await Job.find(query)
       .sort({ date: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .populate('companyId', 'name image')
-      .select('title designation location level salary visible date companyId jobcategory sector');
+      .select('title designation location level salary visible date companyId jobcategory sector')
+      .lean();
+
+    const contacts = await loadEmployerContacts(
+      jobDocs.map((j) => j.companyId?._id).filter(Boolean)
+    );
+    const jobs = jobDocs.map((j) => (j.companyId
+      ? { ...j, companyId: { ...j.companyId, ...(contacts.get(String(j.companyId._id)) || EMPTY_CONTACT) } }
+      : j));
 
     res.json({
       success: true,
@@ -370,12 +447,22 @@ export const getApplications = async (req, res) => {
     const query = status ? { status } : {};
 
     const total = await JobApplication.countDocuments(query);
-    const applications = await JobApplication.find(query)
+    const applicationDocs = await JobApplication.find(query)
       .sort({ date: -1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .populate('companyId', 'name image')
-      .populate('jobId', 'title location level');
+      .populate('jobId', 'title location level')
+      .populate('userId', 'name email image')
+      .lean();
+
+    // Send the candidate's name instead of their raw account id.
+    const applications = applicationDocs.map(({ userId, ...a }) => ({
+      ...a,
+      candidate: userId && typeof userId === 'object'
+        ? { name: userId.name || '', email: userId.email || '', image: userId.image || '' }
+        : null,
+    }));
 
     res.json({
       success: true,

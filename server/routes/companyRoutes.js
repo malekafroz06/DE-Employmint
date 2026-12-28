@@ -27,6 +27,7 @@ import { uploadImage } from '../config/multer.js';
 import SubUser from "../models/SubUser.js";
 import bcrypt from "bcrypt";
 import Company from "../models/Company.js";
+import { recordCompanyLogin } from "../utils/companyLogin.js";
 
 const router = express.Router();
 
@@ -94,6 +95,7 @@ router.post("/login", async (req, res) => {
       }, process.env.JWT_SECRET);
 
       console.log('✅ Sub-user login successful');
+      recordCompanyLogin(subUser.parentCompanyId);
 
       // ✅ CRITICAL: Return complete sub-user info with permissions
       return res.json({ 
@@ -142,6 +144,7 @@ router.post("/login", async (req, res) => {
     const token = jwt.sign({ id: company._id }, process.env.JWT_SECRET);
 
     console.log('✅ Main company login successful');
+    recordCompanyLogin(company._id);
 
     // ✅ Return main company data
     res.json({ 

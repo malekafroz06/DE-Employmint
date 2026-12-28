@@ -38,6 +38,11 @@ const companySchema = new mongoose.Schema({
     sparse: true, // Allows multiple null values but unique non-null values
     unique: true,
   },
+  // Last time the employer (or one of its sub-users) signed in
+  lastLoginAt: {
+    type: Date,
+    default: null,
+  },
   // Password reset fields
   resetCode: {
     type: String,
